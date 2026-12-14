@@ -1,0 +1,594 @@
+"""tools.py: reusable functions for the remote sensing tool.
+
+STRUCTURE ONLY. Nothing here is built yet. Each function below has a name, a
+docstring and numbered comments that say what it will do. To build one: find
+its Task ID in the tracker, claim it, replace the NotImplementedError with the
+working code, keep the docstring up to date, and mark the task Done.
+
+pipeline.py calls these functions. The full list is at the bottom of this file.
+"""
+
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import rasterio
+from rasterio.mask import mask
+from rasterio.warp import calculate_default_transform, reproject, Resampling
+from shapely.geometry import box
+
+# ----------------------------------------------------------------------
+# KEY VARIABLES
+# ----------------------------------------------------------------------
+
+# Input subfolders. No year in the names: the user picks the year when running.
+LANDSAT_FOLDER = "Landsat"
+SENTINEL_FOLDER = "Sentinel_2"
+STUDY_AREA_FOLDER = "study_area"
+
+SENSORS = ("landsat", "sentinel2")
+
+# Generic band name -> band name used by each sensor.
+# Filled in by the Setup tasks (Landsat 8/9 and Sentinel-2).
+# Example shape: {"blue": "B2", "green": "B3", "red": "B4", "nir": "B5", "swir1": "B6", "swir2": "B7"}
+BAND_MAPS = {
+    "landsat": {},
+    "sentinel2": {},
+}
+
+# Bands each index needs.
+INDEX_REQUIRED_BANDS = {
+    "ndvi": ("nir", "red"),
+    "ndwi": ("green", "nir"),
+    "mndwi": ("green", "swir1"),
+    "evi": ("nir", "red", "blue"),
+    "savi": ("nir", "red"),
+    "ndbi": ("swir1", "nir"),
+    "nbr": ("nir", "swir2"),
+}
+
+# Index constants.
+SAVI_L = 0.5
+EVI_G, EVI_C1, EVI_C2, EVI_L = 2.5, 6.0, 7.5, 1.0
+
+# INDEX_FUNCTIONS maps an index name to its function. Fill it in once the
+# calc_ functions exist: {"ndvi": calc_ndvi, ...}. It is used by run_index().
+INDEX_FUNCTIONS = {}
+
+# Output settings.
+NODATA_VALUE = -9999.0
+OUTPUT_DTYPE = "float32"
+TARGET_CRS = None            # None = pick the UTM zone of the study area (see get_target_crs)
+
+# Quality check settings. The team confirms these values (see tracker).
+VALID_RANGES = {             # expected (min, max) per index
+    "ndvi": (-1.0, 1.0),
+    "ndwi": (-1.0, 1.0),
+    "mndwi": (-1.0, 1.0),
+    "evi": None,             # to confirm
+    "savi": None,            # to confirm
+    "ndbi": (-1.0, 1.0),
+    "nbr": (-1.0, 1.0),
+}
+MAX_NODATA_PERCENT = None        # to confirm, for example 20
+MAX_OUT_OF_RANGE_PERCENT = None  # to confirm, for example 1
+
+# ----------------------------------------------------------------------
+# INPUTS AND SENSORS
+# ----------------------------------------------------------------------
+
+def detect_sensor(image_path):
+    """Tell Landsat from Sentinel-2.
+
+    Task:    T10 (day 3, due 15 Dec)
+    Inputs:  image_path: a raster file or scene folder inside input/Landsat or input/Sentinel_2.
+    Returns: "landsat" or "sentinel2".
+    """
+    # 1. Check the parent folder name first (Landsat or Sentinel_2).
+    # 2. Check the file or scene name pattern (Landsat scene IDs such as LC08/LC09, Sentinel-2 names such as S2A/S2B or tile names).
+    # 3. If still unclear, look at the metadata file next to the image.
+    # 4. Raise a clear error if the sensor cannot be identified.
+    raise NotImplementedError("T10 detect_sensor: not built yet")
+
+
+def get_acquisition_year(image_path, sensor):
+    """Read the acquisition year of an image.
+
+    Task:    T11 (day 3, due 15 Dec)
+    Inputs:  image_path and the sensor from detect_sensor().
+    Returns: int, for example 2015.
+    """
+    # 1. Landsat: read the date from the scene name or the metadata file.
+    # 2. Sentinel-2: read the sensing date from the file name or the metadata.
+    # 3. Return the year as an integer.
+    # 4. Raise a clear error if no date is found.
+    raise NotImplementedError("T11 get_acquisition_year: not built yet")
+
+
+def find_image_files(sensor_folder):
+    """List the images or scenes inside one sensor folder.
+
+    Task:    T12 (day 4, due 16 Dec)
+    Inputs:  sensor_folder: INPUT_DIR / LANDSAT_FOLDER or INPUT_DIR / SENTINEL_FOLDER.
+    Returns: list of Path objects.
+    """
+    # 1. Walk the folder.
+    # 2. Keep supported raster files and scene folders only (.tif, .tiff, .jp2).
+    # 3. Ignore .gitkeep and hidden files.
+    # 4. Return an empty list if nothing is found (the caller decides what to tell the user).
+    raise NotImplementedError("T12 find_image_files: not built yet")
+
+
+def list_available_years(input_dir):
+    """Work out which years can be processed for each sensor.
+
+    Task:    T13 (day 4, due 16 Dec)
+    Inputs:  input_dir: the input/ folder.
+    Returns: dict like {"landsat": [2015, 2025], "sentinel2": [2015]}.
+    """
+    # 1. For each sensor folder call find_image_files().
+    # 2. For each image call get_acquisition_year().
+    # 3. Collect the sorted unique years per sensor.
+    # 4. The pipeline uses this to ask the user which year to process.
+    raise NotImplementedError("T13 list_available_years: not built yet")
+
+
+def get_band_file(scene, sensor, band_name):
+    """Find the file for one band of one scene.
+
+    Task:    T14 (day 4, due 16 Dec)
+    Inputs:  scene: scene folder or file. band_name: a generic name such as "nir" or "red".
+    Returns: Path to the band file.
+    """
+    # 1. Translate the generic band name into the sensor band name with BAND_MAPS.
+    # 2. Search the scene for the file that matches it.
+    # 3. Raise a clear error if the file is missing.
+    raise NotImplementedError("T14 get_band_file: not built yet")
+
+
+def verify_bands(scene, sensor, index_name):
+    """Check the required bands exist before processing starts.
+
+    Task:    T15 (day 4, due 16 Dec)
+    Inputs:  scene, sensor and index_name such as "ndvi".
+    Returns: (True or False, list of missing bands).
+    """
+    # 1. Look up the bands the index needs in INDEX_REQUIRED_BANDS.
+    # 2. Call get_band_file() for each one.
+    # 3. Collect the bands that are missing.
+    # 4. Return the result without stopping, so the pipeline can show a friendly message.
+    raise NotImplementedError("T15 verify_bands: not built yet")
+
+
+# ----------------------------------------------------------------------
+# RASTER READ AND WRITE
+# ----------------------------------------------------------------------
+
+def read_raster(path):
+    """Read a raster band into an array.
+
+    Task:    T16 (day 4, due 16 Dec)
+    Inputs:  path: a GeoTIFF or JP2 file.
+    Returns: (array as float32 with NaN for nodata, profile dict).
+    """
+    # 1. Open the file with Rasterio.
+    # 2. Read band 1 as float32.
+    # 3. Replace the nodata value with NaN.
+    # 4. Return the array and the profile (CRS, transform, size).
+    raise NotImplementedError("T16 read_raster: not built yet")
+
+
+def write_raster(array, profile, out_path):
+    """Save an array as a GeoTIFF.
+
+    Task:    T17 (day 4, due 16 Dec)
+    Inputs:  array, the profile from read_raster(), and the output path.
+    Returns: Path of the written file.
+    """
+    # 1. Update the profile: dtype float32, count 1, nodata NODATA_VALUE, compression.
+    # 2. Replace NaN with the nodata value.
+    # 3. Write with Rasterio and create the folder if needed.
+    # 4. Return the path.
+    raise NotImplementedError("T17 write_raster: not built yet")
+
+
+# ----------------------------------------------------------------------
+# STUDY AREA, CRS, REPROJECT AND CLIP
+# ----------------------------------------------------------------------
+
+def load_study_area(study_area_dir):
+    """Load the study area boundary.
+
+    Task:    T19 (day 5, due 17 Dec)
+    Inputs:  study_area_dir: the input/study_area/ folder.
+    Returns: GeoDataFrame with one dissolved polygon.
+    """
+    # 1. Find the boundary file (shapefile, GeoPackage or GeoJSON).
+    # 2. Read it with GeoPandas.
+    # 3. Dissolve to one geometry.
+    # 4. Raise a clear error if the folder is empty or the file has no polygon.
+    raise NotImplementedError("T19 load_study_area: not built yet")
+
+
+def get_target_crs(study_area):
+    """Choose the projected CRS used for all processing.
+
+    Task:    T20 (day 5, due 17 Dec)
+    Inputs:  study_area GeoDataFrame.
+    Returns: a projected CRS.
+    """
+    # 1. If TARGET_CRS is set in the key variables, use it.
+    # 2. Otherwise take the study area centre and pick its UTM zone.
+    # 3. Check the CRS is projected (metres), not degrees.
+    raise NotImplementedError("T20 get_target_crs: not built yet")
+
+
+def reproject_raster(src_path, dst_path, target_crs):
+    """Move a raster to the target projected CRS.
+
+    Task:    T21 (day 5, due 17 Dec)
+    Inputs:  source and destination paths, target CRS.
+    Returns: dst_path.
+    """
+    # 1. Compute the new transform and size with Rasterio.
+    # 2. Resample (bilinear for indices inputs, nearest for masks).
+    # 3. Write the result to dst_path (in the work folder).
+    # 4. Skip the work if the raster is already in the target CRS.
+    raise NotImplementedError("T21 reproject_raster: not built yet")
+
+
+def clip_raster(src_path, dst_path, study_area):
+    """Trim a raster to the study area boundary.
+
+    Task:    T22 (day 5, due 17 Dec)
+    Inputs:  source and destination paths, study_area GeoDataFrame.
+    Returns: dst_path.
+    """
+    # 1. Reproject the study area to the raster CRS.
+    # 2. Mask and crop with rasterio.mask.
+    # 3. Update the transform and size.
+    # 4. Write the result to dst_path.
+    raise NotImplementedError("T22 clip_raster: not built yet")
+
+
+# ----------------------------------------------------------------------
+# INDICES
+# ----------------------------------------------------------------------
+
+def normalized_difference(a, b):
+    """Shared helper: (a - b) / (a + b) for any normalized index.
+
+    Task:    T23 (day 5, due 17 Dec)
+    Inputs:  two arrays of the same shape.
+    Returns: array with NaN where a + b is zero.
+    """
+    # 1. Compute (a - b) / (a + b) with NumPy.
+    # 2. Return NaN where the denominator is zero.
+    # 3. Used by NDVI, NDWI, MNDWI, NDBI and NBR.
+    raise NotImplementedError("T23 normalized_difference: not built yet")
+
+
+def calc_ndvi(nir, red):
+    """Normalized Difference Vegetation Index.
+
+    Task:    T24 (day 6, due 18 Dec)
+    Inputs:  nir and red arrays.
+    Returns: index array.
+    """
+    # 1. Call normalized_difference(nir, red).
+    raise NotImplementedError("T24 calc_ndvi: not built yet")
+
+
+def calc_ndwi(green, nir):
+    """Normalized Difference Water Index.
+
+    Task:    T25 (day 6, due 18 Dec)
+    Inputs:  green and nir arrays.
+    Returns: index array.
+    """
+    # 1. Call normalized_difference(green, nir).
+    raise NotImplementedError("T25 calc_ndwi: not built yet")
+
+
+def calc_mndwi(green, swir1):
+    """Modified Normalized Difference Water Index.
+
+    Task:    T26 (day 6, due 18 Dec)
+    Inputs:  green and swir1 arrays.
+    Returns: index array.
+    """
+    # 1. Call normalized_difference(green, swir1).
+    raise NotImplementedError("T26 calc_mndwi: not built yet")
+
+
+def calc_evi(nir, red, blue):
+    """Enhanced Vegetation Index.
+
+    Task:    T27 (day 6, due 18 Dec)
+    Inputs:  nir, red and blue arrays.
+    Returns: index array.
+    """
+    # 1. Use the EVI formula with the constants EVI_G, EVI_C1, EVI_C2 and EVI_L from the key variables.
+    # 2. Return NaN where the denominator is zero.
+    raise NotImplementedError("T27 calc_evi: not built yet")
+
+
+def calc_savi(nir, red, L=SAVI_L):
+    """Soil Adjusted Vegetation Index.
+
+    Task:    T28 (day 6, due 18 Dec)
+    Inputs:  nir and red arrays, soil factor L.
+    Returns: index array.
+    """
+    # 1. Use ((nir - red) / (nir + red + L)) * (1 + L).
+    # 2. Return NaN where the denominator is zero.
+    raise NotImplementedError("T28 calc_savi: not built yet")
+
+
+def calc_ndbi(swir1, nir):
+    """Normalized Difference Built-up Index.
+
+    Task:    T29 (day 6, due 18 Dec)
+    Inputs:  swir1 and nir arrays.
+    Returns: index array.
+    """
+    # 1. Call normalized_difference(swir1, nir).
+    raise NotImplementedError("T29 calc_ndbi: not built yet")
+
+
+def calc_nbr(nir, swir2):
+    """Normalized Burn Ratio.
+
+    Task:    T30 (day 6, due 18 Dec)
+    Inputs:  nir and swir2 arrays.
+    Returns: index array.
+    """
+    # 1. Call normalized_difference(nir, swir2).
+    raise NotImplementedError("T30 calc_nbr: not built yet")
+
+
+def run_index(index_name, bands):
+    """Pick and run the right index function.
+
+    Task:    T31 (day 6, due 18 Dec)
+    Inputs:  index_name such as "ndvi", bands: dict of generic band name to array.
+    Returns: index array.
+    """
+    # 1. Look up the function in INDEX_FUNCTIONS.
+    # 2. Pull the needed bands from the dict using INDEX_REQUIRED_BANDS.
+    # 3. Call the function and return the array.
+    # 4. Raise a clear error for an unknown index.
+    raise NotImplementedError("T31 run_index: not built yet")
+
+
+# ----------------------------------------------------------------------
+# OUTPUT FOLDERS, FILES AND LOGGING
+# ----------------------------------------------------------------------
+
+def make_output_folder(output_dir, analysis, sensor, year):
+    """Create the output folder for one result.
+
+    Task:    T32 (day 6, due 18 Dec)
+    Inputs:  analysis (for example NDVI), sensor, year.
+    Returns: Path, named like "NDVI Landsat 2015".
+    """
+    # 1. Build the name from analysis, sensor and year.
+    # 2. Create the folder under output/. The same input overwrites, a new input creates a new folder.
+    # 3. Return the path.
+    raise NotImplementedError("T32 make_output_folder: not built yet")
+
+
+def save_index_raster(array, profile, folder, analysis, sensor, year):
+    """Name and save the final index file.
+
+    Task:    T33 (day 6, due 18 Dec)
+    Inputs:  result array, profile, output folder and the run details.
+    Returns: Path of the GeoTIFF.
+    """
+    # 1. Build the file name from analysis, sensor and year.
+    # 2. Call write_raster().
+    # 3. Return the path.
+    raise NotImplementedError("T33 save_index_raster: not built yet")
+
+
+def setup_logging(log_dir):
+    """Start the log file for this run.
+
+    Task:    T34 (day 6, due 18 Dec)
+    Inputs:  log_dir: the logs/ folder.
+    Returns: a configured logger.
+    """
+    # 1. Create a timestamped log file in logs/.
+    # 2. Send the same messages to the terminal.
+    # 3. Return the logger.
+    raise NotImplementedError("T34 setup_logging: not built yet")
+
+
+# ----------------------------------------------------------------------
+# REPORTS
+# ----------------------------------------------------------------------
+
+def build_processing_report(run_info, report_dir):
+    """Write the processing report for a run.
+
+    Task:    T35 (day 7, due 19 Dec)
+    Inputs:  run_info: dict with inputs, sensor, year, analysis, step statuses and outputs.
+    Returns: Path of the report.
+    """
+    # 1. Turn run_info into a Pandas table.
+    # 2. Add one row per step with its status.
+    # 3. Save it in reports/ (CSV, plus a readable text summary).
+    # 4. Return the path.
+    raise NotImplementedError("T35 build_processing_report: not built yet")
+
+
+# ----------------------------------------------------------------------
+# QUALITY CHECKS
+# ----------------------------------------------------------------------
+
+def check_crs_and_extent(raster_path, study_area, target_crs):
+    """Check CRS and extent match the study area.
+
+    Task:    T40 (day 8, due 20 Dec)
+    Inputs:  result raster path, study area, target CRS.
+    Returns: dict with passed (True or False) and a message.
+    """
+    # 1. Compare the raster CRS to the target CRS.
+    # 2. Check the raster extent covers the study area (allow a small tolerance).
+    # 3. Return passed and a short message.
+    raise NotImplementedError("T40 check_crs_and_extent: not built yet")
+
+
+def check_nodata_and_nan(array):
+    """Check the share of nodata, NaN and inf cells.
+
+    Task:    T41 (day 8, due 20 Dec)
+    Inputs:  result array.
+    Returns: dict with passed, percent_bad and a message.
+    """
+    # 1. Count NaN, inf and nodata cells.
+    # 2. Compute the percentage of all cells.
+    # 3. Pass if it is below MAX_NODATA_PERCENT.
+    raise NotImplementedError("T41 check_nodata_and_nan: not built yet")
+
+
+def check_value_range(array, index_name):
+    """Check index values fall in the expected range.
+
+    Task:    T42 (day 8, due 20 Dec)
+    Inputs:  result array and index name.
+    Returns: dict with passed, min, max and a message.
+    """
+    # 1. Look up the valid range in VALID_RANGES.
+    # 2. Compute min and max ignoring NaN.
+    # 3. Pass if the share of out-of-range cells is below MAX_OUT_OF_RANGE_PERCENT.
+    raise NotImplementedError("T42 check_value_range: not built yet")
+
+
+def run_quality_checks(raster_path, index_name, study_area, target_crs):
+    """Run all checks and return one pass/fail result.
+
+    Task:    T47 (day 9, due 21 Dec)
+    Inputs:  result raster path, index name, study area, target CRS.
+    Returns: dict: overall_passed plus the result of every check.
+    """
+    # 1. Read the raster with read_raster().
+    # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
+    # 3. Collect the results in one dict.
+    # 4. overall_passed is True only if every check passed.
+    raise NotImplementedError("T47 run_quality_checks: not built yet")
+
+
+def write_check_report(check_results, report_dir):
+    """Save the quality check report.
+
+    Task:    T48 (day 9, due 21 Dec)
+    Inputs:  output of run_quality_checks() and the reports/ folder.
+    Returns: Path of the report.
+    """
+    # 1. List each check with PASS or FAIL and its message.
+    # 2. Show the overall result at the top.
+    # 3. Save it in reports/ and return the path.
+    raise NotImplementedError("T48 write_check_report: not built yet")
+
+
+# ----------------------------------------------------------------------
+# LANDSAT VS SENTINEL-2 COMPARISON
+# ----------------------------------------------------------------------
+
+def align_rasters(landsat_path, sentinel_path):
+    """Put the Landsat and Sentinel-2 results on the same grid.
+
+    Task:    T49 (day 9, due 21 Dec)
+    Inputs:  the two result rasters for the same area, date and analysis.
+    Returns: (landsat_array, sentinel_array) with identical shape.
+    """
+    # 1. Resample the Sentinel-2 result to the Landsat grid (team to confirm the common resolution).
+    # 2. Crop both to their shared extent.
+    # 3. Set cells to NaN in both arrays where either one is NaN.
+    # 4. Return the two arrays.
+    raise NotImplementedError("T49 align_rasters: not built yet")
+
+
+def compare_stats(landsat_array, sentinel_array):
+    """Measure how much the two results agree.
+
+    Task:    T50 (day 10, due 22 Dec)
+    Inputs:  aligned arrays from align_rasters().
+    Returns: dict: mean_difference, mean_abs_difference, rmse, correlation, n_pixels.
+    """
+    # 1. Ignore NaN cells.
+    # 2. Compute mean difference, mean absolute difference and RMSE.
+    # 3. Compute the Pearson correlation.
+    # 4. Return the numbers in a dict.
+    raise NotImplementedError("T50 compare_stats: not built yet")
+
+
+def threshold_match(stats, thresholds):
+    """Match the comparison numbers against the thresholds.
+
+    Task:    T51 (day 10, due 22 Dec)
+    Inputs:  stats from compare_stats() and the THRESHOLDS dict from pipeline.py.
+    Returns: dict: passed for each metric plus overall_passed.
+    """
+    # 1. Check mean_abs_difference and rmse are at or below their limits.
+    # 2. Check correlation is at or above correlation_min.
+    # 3. Skip any threshold that is still None and say so.
+    # 4. overall_passed is True only if every checked metric passed.
+    raise NotImplementedError("T51 threshold_match: not built yet")
+
+
+def write_comparison_report(stats, match_result, out_dir):
+    """Save the Landsat vs Sentinel-2 comparison report.
+
+    Task:    T55 (day 11, due 23 Dec)
+    Inputs:  stats, match result and the Compare folder.
+    Returns: Path of the report.
+    """
+    # 1. Write the statistics and the thresholds side by side.
+    # 2. Show PASS or FAIL for each metric and overall.
+    # 3. Save it in the Compare folder and reports/, return the path.
+    raise NotImplementedError("T55 write_comparison_report: not built yet")
+
+
+
+# ======================================================================
+# FUNCTION INDEX: every function that belongs in tools.py
+# Pick one, find its Task ID in the tracker, and build it.
+# ======================================================================
+# Task  Function                   What it does
+# T10   detect_sensor              Tell Landsat from Sentinel-2
+# T11   get_acquisition_year       Read the acquisition year of an image
+# T12   find_image_files           List the images or scenes inside one sensor folder
+# T13   list_available_years       Work out which years can be processed for each sensor
+# T14   get_band_file              Find the file for one band of one scene
+# T15   verify_bands               Check the required bands exist before processing starts
+# T16   read_raster                Read a raster band into an array
+# T17   write_raster               Save an array as a GeoTIFF
+# T19   load_study_area            Load the study area boundary
+# T20   get_target_crs             Choose the projected CRS used for all processing
+# T21   reproject_raster           Move a raster to the target projected CRS
+# T22   clip_raster                Trim a raster to the study area boundary
+# T23   normalized_difference      Shared helper: (a - b) / (a + b) for any normalized index
+# T24   calc_ndvi                  Normalized Difference Vegetation Index
+# T25   calc_ndwi                  Normalized Difference Water Index
+# T26   calc_mndwi                 Modified Normalized Difference Water Index
+# T27   calc_evi                   Enhanced Vegetation Index
+# T28   calc_savi                  Soil Adjusted Vegetation Index
+# T29   calc_ndbi                  Normalized Difference Built-up Index
+# T30   calc_nbr                   Normalized Burn Ratio
+# T31   run_index                  Pick and run the right index function
+# T32   make_output_folder         Create the output folder for one result
+# T33   save_index_raster          Name and save the final index file
+# T34   setup_logging              Start the log file for this run
+# T35   build_processing_report    Write the processing report for a run
+# T40   check_crs_and_extent       Check CRS and extent match the study area
+# T41   check_nodata_and_nan       Check the share of nodata, NaN and inf cells
+# T42   check_value_range          Check index values fall in the expected range
+# T47   run_quality_checks         Run all checks and return one pass/fail result
+# T48   write_check_report         Save the quality check report
+# T49   align_rasters              Put the Landsat and Sentinel-2 results on the same grid
+# T50   compare_stats              Measure how much the two results agree
+# T51   threshold_match            Match the comparison numbers against the thresholds
+# T55   write_comparison_report    Save the Landsat vs Sentinel-2 comparison report
