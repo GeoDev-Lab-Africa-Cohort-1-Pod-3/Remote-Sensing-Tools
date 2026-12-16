@@ -23,8 +23,8 @@ from shapely.geometry import box
 # ----------------------------------------------------------------------
 
 # Input subfolders. No year in the names: the user picks the year when running.
-LANDSAT_FOLDER = "Landsat"
-SENTINEL_FOLDER = "Sentinel_2"
+LANDSAT_FOLDER = "landsat"
+SENTINEL_FOLDER = "sentinel_2"
 STUDY_AREA_FOLDER = "study_area"
 
 SENSORS = ("landsat", "sentinel2")
