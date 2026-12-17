@@ -33,9 +33,20 @@ SENSORS = ("landsat", "sentinel2")
 # Filled in by the Setup tasks (Landsat 8/9 and Sentinel-2).
 # Example shape: {"blue": "B2", "green": "B3", "red": "B4", "nir": "B5", "swir1": "B6", "swir2": "B7"}
 BAND_MAPS = {
-    "landsat": {},
+    "landsat": {
+       "blue": "SR_B2", 
+       "green": "SR_B3",
+       "red": "SR_B4",
+       "nir": "SR_B5",
+       "swir1": "SR_B6",
+       "swir2": "SR_B7"
+    },
     "sentinel2": {},
 }
+
+# Product type: Landsat 8/9 Collection 2 Level-2 Surface Reflectance
+# Reflectance scale factor: 0.0000275
+# Reflectance offset: -0.2
 
 # Bands each index needs.
 INDEX_REQUIRED_BANDS = {
@@ -86,11 +97,40 @@ def detect_sensor(image_path):
     Returns: "landsat" or "sentinel2".
     """
     # 1. Check the parent folder name first (Landsat or Sentinel_2).
-    # 2. Check the file or scene name pattern (Landsat scene IDs such as LC08/LC09, Sentinel-2 names such as S2A/S2B or tile names).
-    # 3. If still unclear, look at the metadata file next to the image.
-    # 4. Raise a clear error if the sensor cannot be identified.
-    raise NotImplementedError("T10 detect_sensor: not built yet")
+    path = Path(image_path)
 
+    for folder in path.parents:
+        folder_name = folder.name.lower()
+
+        if folder_name == "landsat":
+            return "landsat" 
+
+        if folder_name == "sentinel_2":
+            return "sentinel2"       
+
+    # 2. Check the file or scene name pattern (Landsat scene IDs such as LC08/LC09, Sentinel-2 names such as S2A/S2B or tile names).
+    filename = path.name.upper()
+    if "LC08" in filename or "LC09" in filename:
+        return "landsat"
+
+    if "S2A" in filename or "S2B" in filename:
+        return "sentinel2"     
+
+    # 3. If still unclear, look at the metadata file next to the image.
+    for metadata_file in path.parent.glob("*MTL.txt"):
+        metadata = metadata_file.read_text().upper()
+
+        if "LANDSAT_8" in metadata or "LANDSAT_9" in metadata:
+            return "landsat"
+
+    for metadata_file in path.parent.glob("*.xml"):
+        metadata = metadata_file.read_text().upper()
+
+        if "SENTINEL-2A" in metadata or "SENTINEL-2B" in metadata:
+            return "sentinel2"        
+    # 4. Raise a clear error if the sensor cannot be identified.
+    raise ValueError("Unable to identify satellite sensor from image path or metadata")
+   
 
 def get_acquisition_year(image_path, sensor):
     """Read the acquisition year of an image.
