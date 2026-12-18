@@ -8,7 +8,8 @@ working code, keep the docstring up to date, and mark the task Done.
 pipeline.py calls these functions. The full list is at the bottom of this file.
 """
 
-from pathlib import Path
+from pathlib import Path 
+import shutil
 
 import geopandas as gpd
 import numpy as np
@@ -260,18 +261,50 @@ def get_target_crs(study_area):
     return crs
 
 
-def reproject_raster(src_path, dst_path, target_crs):
+def reproject_raster(src_path, dst_path, target_crs, resampling="bilinear"):
     """Move a raster to the target projected CRS.
 
     Task:    T21 (day 5, due 17 Dec)
-    Inputs:  source and destination paths, target CRS.
+    Inputs:  source and destination paths, target CRS, resampling method
+    ("bilinear" for index inputs, "nearest" for masks).
     Returns: dst_path.
     """
-    # 1. Compute the new transform and size with Rasterio.
-    # 2. Resample (bilinear for indices inputs, nearest for masks).
-    # 3. Write the result to dst_path (in the work folder).
-    # 4. Skip the work if the raster is already in the target CRS.
-    raise NotImplementedError("T21 reproject_raster: not built yet")
+    src_path, dst_path = Path(src_path), Path(dst_path)
+    if resampling not in ("bilinear", "nearest"):
+        raise ValueError("resampling must be 'bilinear' or 'nearest'")
+    target = rasterio.crs.CRS.from_user_input(target_crs)
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(src_path) as src:
+        if src.crs is None:
+            raise ValueError(f"{src_path.name} has no CRS, so it cannot be reprojected")
+        # 4. Skip the work if already in the target CRS (copy, so dst_path exists)
+        if src.crs == target:
+            shutil.copy2(src_path, dst_path)
+            return dst_path
+        # Keep the nodata value, so fill pixels do not blend into the edges
+        nodata = src.nodata
+        if nodata is None and src.dtypes[0] in ("uint8", "uint16"):
+            nodata = 0
+        # 1. Compute the new transform and size
+        transform, width, height = calculate_default_transform(
+            src.crs, target, src.width, src.height, *src.bounds
+        )
+        profile = src.profile.copy()
+        profile.update(crs=target, transform=transform, width=width,
+                       height=height, nodata=nodata, tiled=False)
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+        # 2. and 3. Resample each band and write to dst_path
+        with rasterio.open(dst_path, "w", **profile) as dst:
+            for band in range(1, src.count + 1):
+                reproject(
+                    source=rasterio.band(src, band),
+                    destination=rasterio.band(dst, band),
+                    src_transform=src.transform, src_crs=src.crs, src_nodata=nodata,
+                    dst_transform=transform, dst_crs=target, dst_nodata=nodata,
+                    resampling=getattr(Resampling, resampling),
+                )
+    return dst_path
 
 
 def clip_raster(src_path, dst_path, study_area):
@@ -281,12 +314,34 @@ def clip_raster(src_path, dst_path, study_area):
     Inputs:  source and destination paths, study_area GeoDataFrame.
     Returns: dst_path.
     """
-    # 1. Reproject the study area to the raster CRS.
-    # 2. Mask and crop with rasterio.mask.
-    # 3. Update the transform and size.
-    # 4. Write the result to dst_path.
-    raise NotImplementedError("T22 clip_raster: not built yet")
-
+    src_path, dst_path = Path(src_path), Path(dst_path)
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(src_path) as src:
+        if src.crs is None:
+            raise ValueError(f"{src_path.name} has no CRS, so it cannot be clipped")
+        # 1. Reproject the study area to the raster CRS
+        shapes = study_area.to_crs(src.crs).geometry
+        # Integer rasters need a nodata value for the cells outside the boundary
+        nodata = src.nodata
+        if nodata is None:
+            nodata = np.nan if src.dtypes[0].startswith("float") else 0
+        # 2. Mask and crop with rasterio.mask
+        try:
+            data, transform = mask(src, shapes, crop=True, nodata=nodata, filled=True)
+        except ValueError as error:
+            raise ValueError(
+                f"The study area does not overlap {src_path.name}: {error}"
+            ) from error
+        # 3. Update the transform and size
+        profile = src.profile.copy()
+        profile.update(height=data.shape[1], width=data.shape[2],
+                       transform=transform, nodata=nodata, tiled=False)
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+    # 4. Write the result to dst_path
+    with rasterio.open(dst_path, "w", **profile) as dst:
+        dst.write(data)
+    return dst_path
 
 # ----------------------------------------------------------------------
 # INDICES
