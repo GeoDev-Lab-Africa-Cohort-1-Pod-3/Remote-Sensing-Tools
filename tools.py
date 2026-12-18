@@ -198,17 +198,43 @@ def write_raster(array, profile, out_path):
 # ----------------------------------------------------------------------
 
 def load_study_area(study_area_dir):
-    """Load the study area boundary.
+    """Load the study area boundary as one dissolved polygon.
 
-    Task:    T19 (day 5, due 17 Dec)
-    Inputs:  study_area_dir: the input/study_area/ folder.
+    Inputs: study_area_dir: the input/study_area/ folder.
     Returns: GeoDataFrame with one dissolved polygon.
     """
-    # 1. Find the boundary file (shapefile, GeoPackage or GeoJSON).
-    # 2. Read it with GeoPandas.
-    # 3. Dissolve to one geometry.
-    # 4. Raise a clear error if the folder is empty or the file has no polygon.
-    raise NotImplementedError("T19 load_study_area: not built yet")
+    study_area_dir = Path(study_area_dir)
+    # 1. Find the boundary file (shapefile, GeoPackage or GeoJSON)
+    if not study_area_dir.exists():
+        raise FileNotFoundError(f"Study area folder not found: {study_area_dir}")
+    files = sorted(
+        f for f in study_area_dir.iterdir()
+        if f.suffix.lower() in (".shp", ".gpkg", ".geojson")
+        and not f.name.startswith(".")
+    )
+    if not files:
+        raise FileNotFoundError(
+            f"No boundary file (.shp, .gpkg or .geojson) in {study_area_dir}"
+        )
+    if len(files) > 1:
+        raise ValueError(
+            f"Keep one boundary file in {study_area_dir}; found "
+            f"{[f.name for f in files]}"
+        )
+    # 2. Read it with GeoPandas
+    boundary = gpd.read_file(files[0])
+    if boundary.crs is None:
+        raise ValueError(f"{files[0].name} has no CRS; set it before running")
+    # 4. Raise a clear error if there is no polygon
+    boundary = boundary[
+        boundary.geometry.notna()
+        & ~boundary.geometry.is_empty
+        & boundary.geometry.geom_type.isin(["Polygon", "MultiPolygon"])
+    ]
+    if boundary.empty:
+        raise ValueError(f"{files[0].name} contains no polygon")
+    # 3. Dissolve to one geometry
+    return boundary[["geometry"]].dissolve().reset_index(drop=True)
 
 
 def get_target_crs(study_area):
