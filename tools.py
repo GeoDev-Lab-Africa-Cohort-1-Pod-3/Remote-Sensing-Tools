@@ -178,7 +178,13 @@ def read_raster(path):
     # 2. Read band 1 as float32.
     # 3. Replace the nodata value with NaN.
     # 4. Return the array and the profile (CRS, transform, size).
-    raise NotImplementedError("T16 read_raster: not built yet")
+    with rasterio.open(path) as src:
+        array = src.read(1).astype("float32")
+        profile = src.profile
+        nodata = src.nodata
+    if nodata is not None:
+        array[array == nodata] = np.nan
+    return array, profile
 
 
 def write_raster(array, profile, out_path):
@@ -191,8 +197,21 @@ def write_raster(array, profile, out_path):
     # 1. Update the profile: dtype float32, count 1, nodata NODATA_VALUE, compression.
     # 2. Replace NaN with the nodata value.
     # 3. Write with Rasterio and create the folder if needed.
-    # 4. Return the path.
-    raise NotImplementedError("T17 write_raster: not built yet")
+    # 4. Return the path
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    profile = profile.copy()
+    profile.update(
+        driver="GTiff",
+        dtype="float32",
+        count=1,
+        nodata=NODATA_VALUE,
+        compress="lzw",
+    )
+    data = np.where(np.isnan(array), NODATA_VALUE, array).astype("float32")
+    with rasterio.open(out_path, "w", **profile) as dst:
+        dst.write(data, 1)
+    return out_path
 
 
 # ----------------------------------------------------------------------
