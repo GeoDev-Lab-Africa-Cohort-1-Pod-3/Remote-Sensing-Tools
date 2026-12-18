@@ -53,57 +53,255 @@ MAX_RERUNS = 3   # how many times a user may adjust and rerun after failed check
 # STEPS OF THE WORKFLOW
 # ----------------------------------------------------------------------
 
+
 def organize_inputs():
     """Step 1: scan input/ and show what was found.
 
-    Task:    T36 (day 7, due 19 Dec)
-    Inputs:  none (uses INPUT_DIR).
+    Task: T36 (day 7, due 19 Dec)
+    Inputs: none (uses INPUT_DIR).
     Returns: dict with study_area, available_years and image lists.
     """
-    # 1. Check the three input folders exist.
-    # 2. Load the study area with tools.load_study_area().
-    # 3. Call tools.list_available_years().
-    # 4. Print a short summary. Stop with a clear message if the study area or images are missing.
-    raise NotImplementedError("T36 organize_inputs: not built yet")
+
+    print("\n" + "=" * 50)
+    print("          ORGANISING INPUT DATA")
+    print("=" * 50)
+
+    # 1. Check that the three input folders exist.
+    required_folders = {
+        "Landsat": LANDSAT_DIR,
+        "Sentinel-2": SENTINEL_DIR,
+        "Study area": STUDY_AREA_DIR,
+    }
+
+    for name, folder in required_folders.items():
+        if not folder.is_dir():
+            raise FileNotFoundError(
+                f"{name} folder not found: {folder}"
+            )
+
+    print("\nAll three input folders were found.")
+
+    # 2. Load the study area boundary.
+    study_area = tools.load_study_area(STUDY_AREA_DIR)
+
+    print("Study area boundary loaded successfully.")
+
+    # 3. Find satellite image files.
+    image_extensions = {".tif", ".tiff", ".jp2", ".img"}
+
+    landsat_images = sorted(
+        file for file in LANDSAT_DIR.rglob("*")
+        if file.is_file() and file.suffix.lower() in image_extensions
+    )
+
+    sentinel2_images = sorted(
+        file for file in SENTINEL_DIR.rglob("*")
+        if file.is_file() and file.suffix.lower() in image_extensions
+    )
+
+    if not landsat_images and not sentinel2_images:
+        raise FileNotFoundError(
+            "No Landsat or Sentinel-2 image files were found."
+        )
+
+    # 4. Get available years from the T13 function.
+    try:
+        available_years = tools.list_available_years(INPUT_DIR)
+    except NotImplementedError as error:
+        raise RuntimeError(
+            "T36 found the input folders and satellite images, "
+            "but T13 (list_available_years) is not implemented yet."
+        ) from error
+
+    if not any(available_years.values()):
+        raise ValueError(
+            "No satellite acquisition years are available."
+        )
+
+    print("\nINPUT SUMMARY")
+    print("-" * 40)
+    print(f"Landsat images: {len(landsat_images)}")
+    print(f"Sentinel-2 images: {len(sentinel2_images)}")
+    print(f"Available years: {available_years}")
+
+    print("\nInput organisation completed.")
+
+    return {
+        "study_area": study_area,
+        "available_years": available_years,
+        "landsat_images": landsat_images,
+        "sentinel2_images": sentinel2_images,
+    }
+
+
+
+
+
+from datetime import date
 
 
 def choose_year(available_years):
     """Ask which year to process.
 
-    Task:    T37 (day 7, due 19 Dec)
-    Inputs:  available_years from organize_inputs().
+    Task: T37
+    Inputs: available_years dictionary from organize_inputs().
     Returns: int.
     """
-    # 1. Show the years found.
-    # 2. Ask the user to type one.
-    # 3. Repeat until the answer is valid.
-    raise NotImplementedError("T37 choose_year: not built yet")
+
+    start_year = 1999
+    current_year = date.today().year
+
+    # Combine years available from both satellite sensors.
+    all_years = sorted(set(
+        available_years.get("landsat", [])
+        + available_years.get("sentinel2", [])
+    ))
+
+    if not all_years:
+        raise ValueError("No satellite images are available for processing.")
+
+    print("\n" + "=" * 50)
+    print("             AVAILABLE YEARS")
+    print("=" * 50)
+
+    print(f"Selectable year range: {start_year} to {current_year}")
+
+    for number, year in enumerate(all_years, start=1):
+        print(f"{number}. {year}")
+
+    while True:
+        choice = input("\nEnter the year you want to process: ").strip()
+
+        try:
+            selected_year = int(choice)
+        except ValueError:
+            print("Invalid input. Please enter a year using numbers.")
+            continue
+
+        if not start_year <= selected_year <= current_year:
+            print(f"Enter a year between {start_year} and {current_year}.")
+            continue
+
+        if selected_year not in all_years:
+            print("No satellite images were detected for that year.")
+            continue
+
+        print(f"\nYou selected {selected_year}.")
+        return selected_year
+
+
+
 
 
 def choose_analysis():
-    """Step 3: terminal menu to pick the analysis.
+    """Allow the user to select a spectral index for analysis.
 
-    Task:    T38 (day 7, due 19 Dec)
-    Inputs:  none (uses ANALYSES).
-    Returns: index name, for example "ndvi".
+    Task: T38
+    Returns: str (selected analysis name).
     """
-    # 1. Print the numbered list of analyses.
-    # 2. Read the user's choice.
-    # 3. Repeat until the answer is valid.
-    raise NotImplementedError("T38 choose_analysis: not built yet")
+
+    print("\n" + "=" * 50)
+    print("       SELECT SATELLITE ANALYSIS")
+    print("=" * 50)
+
+    descriptions = {
+        "ndvi": "Normalized Difference Vegetation Index - vegetation health",
+        "ndwi": "Normalized Difference Water Index - water content",
+        "mndwi": "Modified Normalized Difference Water Index - open water",
+        "evi": "Enhanced Vegetation Index - vegetation greenness",
+        "savi": "Soil Adjusted Vegetation Index - vegetation in exposed soil areas",
+        "ndbi": "Normalized Difference Built-up Index - built-up areas",
+        "nbr": "Normalized Burn Ratio - burned areas and fire severity",
+    }
+
+    while True:
+        print("\nAvailable analysis options:")
+
+        for number, analysis in enumerate(ANALYSES, start=1):
+            print(f"{number}. {analysis.upper()} - {descriptions[analysis]}")
+
+        choice = input(
+            "\nEnter the number of your preferred analysis: "
+        ).strip()
+
+        if not choice.isdigit():
+            print("Invalid input. Please enter a number.")
+            continue
+
+        selected_number = int(choice)
+
+        if 1 <= selected_number <= len(ANALYSES):
+            selected_analysis = ANALYSES[selected_number - 1]
+
+            print(f"\nYou selected: {selected_analysis.upper()}")
+            return selected_analysis
+
+        print(
+            f"Invalid selection. Choose a number between 1 and {len(ANALYSES)}."
+        )
+
+
 
 
 def choose_sensor_mode(available_years, year):
-    """Ask which sensors to run.
+    """Ask which satellite sensors to process.
 
-    Task:    T39 (day 7, due 19 Dec)
-    Inputs:  available_years and the chosen year.
-    Returns: list: ["landsat"], ["sentinel2"] or both.
+    Task: T39
+    Inputs: available_years and selected year.
+    Returns: list containing the selected sensor(s).
     """
-    # 1. Offer only the sensors that have images for the chosen year.
-    # 2. Explain that choosing both runs the comparison.
-    # 3. Return the list.
-    raise NotImplementedError("T39 choose_sensor_mode: not built yet")
+
+    # Check which sensors have imagery for the selected year.
+    landsat_available = year in available_years.get("landsat", [])
+    sentinel_available = year in available_years.get("sentinel2", [])
+
+    available_sensors = []
+
+    if landsat_available:
+        available_sensors.append("landsat")
+
+    if sentinel_available:
+        available_sensors.append("sentinel2")
+
+    if not available_sensors:
+        print(f"\nNo satellite imagery is available for {year}.")
+        return []
+
+    print("\n" + "=" * 50)
+    print(f"       SELECT SATELLITE SENSOR - {year}")
+    print("=" * 50)
+
+    print("\nAvailable sensors:")
+
+    for number, sensor in enumerate(available_sensors, start=1):
+        print(f"{number}. {sensor.upper()}")
+
+    if len(available_sensors) == 2:
+        print("\n3. BOTH SENSORS")
+        print("Selecting both will run Landsat and Sentinel-2 processing")
+        print("and enable cross-sensor comparison.")
+
+    while True:
+        choice = input("\nEnter your choice: ").strip()
+
+        if not choice.isdigit():
+            print("Invalid input. Enter a number.")
+            continue
+
+        choice = int(choice)
+
+        if 1 <= choice <= len(available_sensors):
+            selected = [available_sensors[choice - 1]]
+            print(f"\nSelected sensor: {selected}")
+            return selected
+
+        if choice == 3 and len(available_sensors) == 2:
+            selected = ["landsat", "sentinel2"]
+            print("\nBoth sensors selected. Cross-sensor comparison enabled.")
+            return selected
+
+        print("Invalid selection. Please choose an available option.")
+
 
 
 def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings):
