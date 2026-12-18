@@ -89,7 +89,7 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
 | T19 | `load_study_area()`: Load the study area boundary | tools.py | 30 | Fri 18 Dec | Oyinloye Florence Olufemi | done |
-| T20 | `get_target_crs()`: Choose the projected CRS used for all processing | tools.py | 30 | Sat 19 Dec | Oyinloye Florence Olufemi | not-started |
+| T20 | `get_target_crs()`: Choose the projected CRS used for all processing | tools.py | 30 | Sat 19 Dec | Oyinloye Florence Olufemi | done |
 | T21 | `reproject_raster()`: Move a raster to the target projected CRS | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | not-started |
 | T22 | `clip_raster()`: Trim a raster to the study area boundary | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | not-started |
 
