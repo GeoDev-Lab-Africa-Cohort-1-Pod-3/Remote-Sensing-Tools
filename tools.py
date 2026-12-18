@@ -17,6 +17,7 @@ import rasterio
 from rasterio.mask import mask
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 from shapely.geometry import box
+from pyproj import CRS
 
 # ----------------------------------------------------------------------
 # KEY VARIABLES
@@ -200,6 +201,7 @@ def write_raster(array, profile, out_path):
 def load_study_area(study_area_dir):
     """Load the study area boundary as one dissolved polygon.
 
+    Task:    T19 (day 5, due 17 Dec)
     Inputs: study_area_dir: the input/study_area/ folder.
     Returns: GeoDataFrame with one dissolved polygon.
     """
@@ -241,13 +243,21 @@ def get_target_crs(study_area):
     """Choose the projected CRS used for all processing.
 
     Task:    T20 (day 5, due 17 Dec)
-    Inputs:  study_area GeoDataFrame.
+    Inputs: study_area GeoDataFrame.
     Returns: a projected CRS.
     """
-    # 1. If TARGET_CRS is set in the key variables, use it.
-    # 2. Otherwise take the study area centre and pick its UTM zone.
-    # 3. Check the CRS is projected (metres), not degrees.
-    raise NotImplementedError("T20 get_target_crs: not built yet")
+    # 1. If TARGET_CRS is set in the key variables, use it
+    if TARGET_CRS:
+        crs = CRS.from_user_input(TARGET_CRS)
+    else:
+        # 2. Otherwise pick the UTM zone of the study area centre
+        if study_area.crs is None:
+            raise ValueError("Study area has no CRS, so no UTM zone can be chosen")
+        crs = study_area.estimate_utm_crs()
+    # 3. Check it is projected (metres), not degrees
+    if not crs.is_projected:
+        raise ValueError(f"Target CRS {crs} is not projected; use one in metres")
+    return crs
 
 
 def reproject_raster(src_path, dst_path, target_crs):
