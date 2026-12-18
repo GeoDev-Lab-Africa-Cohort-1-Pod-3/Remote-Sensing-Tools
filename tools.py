@@ -376,7 +376,12 @@ def normalized_difference(a, b):
     # 1. Compute (a - b) / (a + b) with NumPy.
     # 2. Return NaN where the denominator is zero.
     # 3. Used by NDVI, NDWI, MNDWI, NDBI and NBR.
-    raise NotImplementedError("T23 normalized_difference: not built yet")
+    a = np.asarray(a, dtype="float32")
+    b = np.asarray(b, dtype="float32")
+    total = a + b
+    with np.errstate(divide="ignore", invalid="ignore"):
+        result = np.where(total == 0, np.nan, (a - b) / total)
+    return result.astype("float32")
 
 
 def calc_ndvi(nir, red):
@@ -387,7 +392,7 @@ def calc_ndvi(nir, red):
     Returns: index array.
     """
     # 1. Call normalized_difference(nir, red).
-    raise NotImplementedError("T24 calc_ndvi: not built yet")
+    return normalized_difference(nir, red)
 
 
 def calc_ndwi(green, nir):
@@ -398,7 +403,7 @@ def calc_ndwi(green, nir):
     Returns: index array.
     """
     # 1. Call normalized_difference(green, nir).
-    raise NotImplementedError("T25 calc_ndwi: not built yet")
+    return normalized_difference(green, nir)
 
 
 def calc_mndwi(green, swir1):
