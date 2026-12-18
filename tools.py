@@ -52,8 +52,8 @@ INDEX_REQUIRED_BANDS = {
 SAVI_L = 0.5
 EVI_G, EVI_C1, EVI_C2, EVI_L = 2.5, 6.0, 7.5, 1.0
 
-# INDEX_FUNCTIONS maps an index name to its function. Fill it in once the
-# calc_ functions exist: {"ndvi": calc_ndvi, ...}. It is used by run_index().
+# INDEX_FUNCTIONS maps an index name to its function. It is filled in
+# after the calc_ functions are defined (T31) and is used by run_index().
 INDEX_FUNCTIONS = {}
 
 # Output settings.
@@ -299,7 +299,7 @@ def calc_mndwi(green, swir1):
     Returns: index array.
     """
     # 1. Call normalized_difference(green, swir1).
-    raise NotImplementedError("T26 calc_mndwi: not built yet")
+    return normalized_difference(green, swir1)
 
 
 def calc_evi(nir, red, blue):
@@ -310,8 +310,18 @@ def calc_evi(nir, red, blue):
     Returns: index array.
     """
     # 1. Use the EVI formula with the constants EVI_G, EVI_C1, EVI_C2 and EVI_L from the key variables.
+    nir = np.asarray(nir, dtype=float)
+    red = np.asarray(red, dtype=float)
+    blue = np.asarray(blue, dtype=float)
+    numerator = EVI_G * (nir - red)
+    denominator = nir + (EVI_C1 * red) - (EVI_C2 * blue) + EVI_L
     # 2. Return NaN where the denominator is zero.
-    raise NotImplementedError("T27 calc_evi: not built yet")
+    return np.divide(
+        numerator,
+        denominator,
+        out=np.full(np.broadcast(nir, red, blue).shape, np.nan, dtype=float),
+        where=denominator != 0,
+    )
 
 
 def calc_savi(nir, red, L=SAVI_L):
@@ -322,8 +332,17 @@ def calc_savi(nir, red, L=SAVI_L):
     Returns: index array.
     """
     # 1. Use ((nir - red) / (nir + red + L)) * (1 + L).
+    nir = np.asarray(nir, dtype=float)
+    red = np.asarray(red, dtype=float)
+    numerator = (nir - red) * (1 + L)
+    denominator = nir + red + L
     # 2. Return NaN where the denominator is zero.
-    raise NotImplementedError("T28 calc_savi: not built yet")
+    return np.divide(
+        numerator,
+        denominator,
+        out=np.full(np.broadcast(nir, red).shape, np.nan, dtype=float),
+        where=denominator != 0,
+    )
 
 
 def calc_ndbi(swir1, nir):
@@ -334,7 +353,7 @@ def calc_ndbi(swir1, nir):
     Returns: index array.
     """
     # 1. Call normalized_difference(swir1, nir).
-    raise NotImplementedError("T29 calc_ndbi: not built yet")
+    return normalized_difference(swir1, nir)
 
 
 def calc_nbr(nir, swir2):
@@ -345,7 +364,7 @@ def calc_nbr(nir, swir2):
     Returns: index array.
     """
     # 1. Call normalized_difference(nir, swir2).
-    raise NotImplementedError("T30 calc_nbr: not built yet")
+    return normalized_difference(nir, swir2)
 
 
 def run_index(index_name, bands):
@@ -356,10 +375,44 @@ def run_index(index_name, bands):
     Returns: index array.
     """
     # 1. Look up the function in INDEX_FUNCTIONS.
-    # 2. Pull the needed bands from the dict using INDEX_REQUIRED_BANDS.
-    # 3. Call the function and return the array.
     # 4. Raise a clear error for an unknown index.
-    raise NotImplementedError("T31 run_index: not built yet")
+    if not isinstance(index_name, str):
+        raise ValueError(
+            f"Unknown index {index_name!r}. "
+            f"Choose one of: {', '.join(sorted(INDEX_FUNCTIONS))}."
+        )
+    name = index_name.strip().lower()
+    if name not in INDEX_FUNCTIONS:
+        raise ValueError(
+            f"Unknown index {index_name!r}. "
+            f"Choose one of: {', '.join(sorted(INDEX_FUNCTIONS))}."
+        )
+    # 2. Pull the needed bands from the dict using INDEX_REQUIRED_BANDS.
+    required_bands = INDEX_REQUIRED_BANDS[name]
+    missing_bands = [band for band in required_bands if band not in bands]
+    if missing_bands:
+        raise ValueError(
+            f"Index {name!r} needs bands {', '.join(required_bands)}; "
+            f"missing: {', '.join(missing_bands)}."
+        )
+    # 3. Call the function and return the array.
+    return INDEX_FUNCTIONS[name](*[bands[band] for band in required_bands])
+
+
+# T31: fill INDEX_FUNCTIONS now that every calc_ function above exists.
+# It is declared empty with the key variables because the functions are
+# not defined yet at that point in the file.
+INDEX_FUNCTIONS.update(
+    {
+        "ndvi": calc_ndvi,
+        "ndwi": calc_ndwi,
+        "mndwi": calc_mndwi,
+        "evi": calc_evi,
+        "savi": calc_savi,
+        "ndbi": calc_ndbi,
+        "nbr": calc_nbr,
+    }
+)
 
 
 # ----------------------------------------------------------------------

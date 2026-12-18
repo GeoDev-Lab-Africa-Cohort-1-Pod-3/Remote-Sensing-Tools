@@ -97,12 +97,12 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T26 | `calc_mndwi()`: Modified Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T29 | `calc_ndbi()`: Normalized Difference Built-up Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T30 | `calc_nbr()`: Normalized Burn Ratio | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T27 | `calc_evi()`: Enhanced Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | not-started |
-| T28 | `calc_savi()`: Soil Adjusted Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | not-started |
-| T31 | `run_index()`: Pick and run the right index function | tools.py | 30 | Mon 21 Dec | Yakubu Enoch | not-started |
+| T26 | `calc_mndwi()`: Modified Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | in-progress |
+| T29 | `calc_ndbi()`: Normalized Difference Built-up Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | in-progress |
+| T30 | `calc_nbr()`: Normalized Burn Ratio | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | in-progress |
+| T27 | `calc_evi()`: Enhanced Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | in-progress |
+| T28 | `calc_savi()`: Soil Adjusted Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | in-progress |
+| T31 | `run_index()`: Pick and run the right index function | tools.py | 30 | Mon 21 Dec | Yakubu Enoch | in-progress |
 
 ## 7. Oloruntoba Christopher Eyitayo
 
