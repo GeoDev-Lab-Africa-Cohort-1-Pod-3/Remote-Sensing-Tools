@@ -136,11 +136,11 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T49 | `align_rasters()`: Put the Landsat and Sentinel-2 results on the same grid | tools.py | 60 | Sun 20 Dec | Taiwo Ade-Onojobi | not-started |
-| T50 | `compare_stats()`: Measure how much the two results agree | tools.py | 45 | Sun 20 Dec | Taiwo Ade-Onojobi | not-started |
-| T51 | `threshold_match()`: Match the comparison numbers against the thresholds | tools.py | 45 | Mon 21 Dec | Taiwo Ade-Onojobi | not-started |
+| T49 | `align_rasters()`: Put the Landsat and Sentinel-2 results on the same grid | tools.py | 60 | Sun 20 Dec | Taiwo Ade-Onojobi | Done |
+| T50 | `compare_stats()`: Measure how much the two results agree | tools.py | 45 | Sun 20 Dec | Taiwo Ade-Onojobi | Done |
+| T51 | `threshold_match()`: Match the comparison numbers against the thresholds | tools.py | 45 | Mon 21 Dec | Taiwo Ade-Onojobi | Done |
 
-## 11. Onyekere Olachi Precious
+## 11. Onyekere Olachi Precious 
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
