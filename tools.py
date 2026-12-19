@@ -10,6 +10,7 @@ pipeline.py calls these functions. The full list is at the bottom of this file.
 
 from pathlib import Path 
 import shutil
+import re
 
 import geopandas as gpd
 import numpy as np
@@ -145,7 +146,43 @@ def get_acquisition_year(image_path, sensor):
     # 2. Sentinel-2: read the sensing date from the file name or the metadata.
     # 3. Return the year as an integer.
     # 4. Raise a clear error if no date is found.
-    raise NotImplementedError("T11 get_acquisition_year: not built yet")
+    image_path = Path(image_path)
+    filename = image_path.name
+
+    if sensor == "landsat":
+        match = re.search(r"_(\d{8})_", filename)
+
+    elif sensor = "sentinel2":
+       match = re.search(r"_(\d{8})T\d{6}", filename) 
+
+    else:
+        raise ValueError(f"Unsupported sensor: {sensor}")       
+    
+    if match:
+        date = match.group(1)
+        return int(date[:4])
+
+
+    search_dir = image_path if image_path.is_dir() else image_path.parent
+
+    for metadata_file in search_dir.rglob("*"):
+        if metadata_file.suffix.lower() not in (".txt, .xml"):
+            continue
+
+        metadata = metadata_file.read_file(
+            encoding=utf-8, errors="ignore"
+        )
+        date_match = re.search(
+            r"\b(20\d{2})[-/]?(\d{2})[-/]?(\d{2})\b",
+            metadata
+        )
+
+        if date_watch:
+            return int(data_match.group(1))
+
+    raise ValueError(
+        f"Acquisition data not found for:{image_path}"
+    )        
 
 
 def find_image_files(sensor_folder):
@@ -173,7 +210,20 @@ def list_available_years(input_dir):
     # 2. For each image call get_acquisition_year().
     # 3. Collect the sorted unique years per sensor.
     # 4. The pipeline uses this to ask the user which year to process.
-    raise NotImplementedError("T13 list_available_years: not built yet")
+    input_dir = Path(input_dir)
+    available_years = {}
+
+    for sensor in ("landsat", "sentinel2"):
+        sensor_folder = input_dir / sensor
+        image_files = find_image_files(sensor_folder)
+        years = set()
+
+        for image_path in image_files:
+            year = get_acquisition_year(image_path, sensor)
+            years.add(year)
+        available_years[sensor] = sorted(years)
+    return available_years        
+
 
 
 def get_band_file(scene, sensor, band_name):

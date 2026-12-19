@@ -62,8 +62,8 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 |---|---|---|---|---|---|---|
 | T08 | Fill BAND_MAPS for Landsat 8/9 (key variable) | tools.py | 30 | Thu 17 Dec | Abdulkareem Balikis | done |
 | T10 | `detect_sensor()`: Tell Landsat from Sentinel-2 | tools.py | 45 | Fri 18 Dec | Abdulkareem Balikis | done |
-| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | not-started |
-| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | not-started |
+| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | done |
+| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | done |
 
 ## 3. Jeremiah Salem
 
