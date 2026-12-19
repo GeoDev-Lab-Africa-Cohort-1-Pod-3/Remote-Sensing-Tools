@@ -78,20 +78,20 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T16 | `read_raster()`: Read a raster band into an array | tools.py | 45 | Fri 18 Dec | Daniela Sunday | not-started |
-| T17 | `write_raster()`: Save an array as a GeoTIFF | tools.py | 45 | Fri 18 Dec | Daniela Sunday | not-started |
-| T23 | `normalized_difference()`: Shared helper: (a - b) / (a + b) for any normalized index | tools.py | 20 | Fri 18 Dec | Daniela Sunday | not-started |
-| T24 | `calc_ndvi()`: Normalized Difference Vegetation Index | tools.py | 20 | Sat 19 Dec | Daniela Sunday | not-started |
-| T25 | `calc_ndwi()`: Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Daniela Sunday | not-started |
+| T16 | `read_raster()`: Read a raster band into an array | tools.py | 45 | Fri 18 Dec | Daniela Sunday | Done |
+| T17 | `write_raster()`: Save an array as a GeoTIFF | tools.py | 45 | Fri 18 Dec | Daniela Sunday | Done |
+| T23 | `normalized_difference()`: Shared helper: (a - b) / (a + b) for any normalized index | tools.py | 20 | Fri 18 Dec | Daniela Sunday | Done |
+| T24 | `calc_ndvi()`: Normalized Difference Vegetation Index | tools.py | 20 | Sat 19 Dec | Daniela Sunday | Done |
+| T25 | `calc_ndwi()`: Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Daniela Sunday | Done |
 
 ## 5. Oyinloye Florence Olufemi
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T19 | `load_study_area()`: Load the study area boundary | tools.py | 30 | Fri 18 Dec | Oyinloye Florence Olufemi | not-started |
-| T20 | `get_target_crs()`: Choose the projected CRS used for all processing | tools.py | 30 | Sat 19 Dec | Oyinloye Florence Olufemi | not-started |
-| T21 | `reproject_raster()`: Move a raster to the target projected CRS | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | not-started |
-| T22 | `clip_raster()`: Trim a raster to the study area boundary | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | not-started |
+| T19 | `load_study_area()`: Load the study area boundary | tools.py | 30 | Fri 18 Dec | Oyinloye Florence Olufemi | done |
+| T20 | `get_target_crs()`: Choose the projected CRS used for all processing | tools.py | 30 | Sat 19 Dec | Oyinloye Florence Olufemi | done |
+| T21 | `reproject_raster()`: Move a raster to the target projected CRS | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | done |
+| T22 | `clip_raster()`: Trim a raster to the study area boundary | tools.py | 45 | Sun 20 Dec | Oyinloye Florence Olufemi | done |
 
 ## 6. Yakubu Enoch
 

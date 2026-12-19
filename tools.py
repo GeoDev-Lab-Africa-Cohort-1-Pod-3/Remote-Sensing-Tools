@@ -9,6 +9,7 @@ pipeline.py calls these functions. The full list is at the bottom of this file.
 """
 
 from pathlib import Path
+import shutil
 
 import geopandas as gpd
 import numpy as np
@@ -17,6 +18,7 @@ import rasterio
 from rasterio.mask import mask
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 from shapely.geometry import box
+from pyproj import CRS
 
 # ----------------------------------------------------------------------
 # KEY VARIABLES
@@ -176,7 +178,13 @@ def read_raster(path):
     # 2. Read band 1 as float32.
     # 3. Replace the nodata value with NaN.
     # 4. Return the array and the profile (CRS, transform, size).
-    raise NotImplementedError("T16 read_raster: not built yet")
+    with rasterio.open(path) as src:
+        array = src.read(1).astype("float32")
+        profile = src.profile
+        nodata = src.nodata
+    if nodata is not None:
+        array[array == nodata] = np.nan
+    return array, profile
 
 
 def write_raster(array, profile, out_path):
@@ -189,8 +197,21 @@ def write_raster(array, profile, out_path):
     # 1. Update the profile: dtype float32, count 1, nodata NODATA_VALUE, compression.
     # 2. Replace NaN with the nodata value.
     # 3. Write with Rasterio and create the folder if needed.
-    # 4. Return the path.
-    raise NotImplementedError("T17 write_raster: not built yet")
+    # 4. Return the path
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    profile = profile.copy()
+    profile.update(
+        driver="GTiff",
+        dtype="float32",
+        count=1,
+        nodata=NODATA_VALUE,
+        compress="lzw",
+    )
+    data = np.where(np.isnan(array), NODATA_VALUE, array).astype("float32")
+    with rasterio.open(out_path, "w", **profile) as dst:
+        dst.write(data, 1)
+    return out_path
 
 
 # ----------------------------------------------------------------------
@@ -198,44 +219,111 @@ def write_raster(array, profile, out_path):
 # ----------------------------------------------------------------------
 
 def load_study_area(study_area_dir):
-    """Load the study area boundary.
+    """Load the study area boundary as one dissolved polygon.
 
     Task:    T19 (day 5, due 17 Dec)
-    Inputs:  study_area_dir: the input/study_area/ folder.
+    Inputs: study_area_dir: the input/study_area/ folder.
     Returns: GeoDataFrame with one dissolved polygon.
     """
-    # 1. Find the boundary file (shapefile, GeoPackage or GeoJSON).
-    # 2. Read it with GeoPandas.
-    # 3. Dissolve to one geometry.
-    # 4. Raise a clear error if the folder is empty or the file has no polygon.
-    raise NotImplementedError("T19 load_study_area: not built yet")
+    study_area_dir = Path(study_area_dir)
+    # 1. Find the boundary file (shapefile, GeoPackage or GeoJSON)
+    if not study_area_dir.exists():
+        raise FileNotFoundError(f"Study area folder not found: {study_area_dir}")
+    files = sorted(
+        f for f in study_area_dir.iterdir()
+        if f.suffix.lower() in (".shp", ".gpkg", ".geojson")
+        and not f.name.startswith(".")
+    )
+    if not files:
+        raise FileNotFoundError(
+            f"No boundary file (.shp, .gpkg or .geojson) in {study_area_dir}"
+        )
+    if len(files) > 1:
+        raise ValueError(
+            f"Keep one boundary file in {study_area_dir}; found "
+            f"{[f.name for f in files]}"
+        )
+    # 2. Read it with GeoPandas
+    boundary = gpd.read_file(files[0])
+    if boundary.crs is None:
+        raise ValueError(f"{files[0].name} has no CRS; set it before running")
+    # 4. Raise a clear error if there is no polygon
+    boundary = boundary[
+        boundary.geometry.notna()
+        & ~boundary.geometry.is_empty
+        & boundary.geometry.geom_type.isin(["Polygon", "MultiPolygon"])
+    ]
+    if boundary.empty:
+        raise ValueError(f"{files[0].name} contains no polygon")
+    # 3. Dissolve to one geometry
+    return boundary[["geometry"]].dissolve().reset_index(drop=True)
 
 
 def get_target_crs(study_area):
     """Choose the projected CRS used for all processing.
 
     Task:    T20 (day 5, due 17 Dec)
-    Inputs:  study_area GeoDataFrame.
+    Inputs: study_area GeoDataFrame.
     Returns: a projected CRS.
     """
-    # 1. If TARGET_CRS is set in the key variables, use it.
-    # 2. Otherwise take the study area centre and pick its UTM zone.
-    # 3. Check the CRS is projected (metres), not degrees.
-    raise NotImplementedError("T20 get_target_crs: not built yet")
+    # 1. If TARGET_CRS is set in the key variables, use it
+    if TARGET_CRS:
+        crs = CRS.from_user_input(TARGET_CRS)
+    else:
+        # 2. Otherwise pick the UTM zone of the study area centre
+        if study_area.crs is None:
+            raise ValueError("Study area has no CRS, so no UTM zone can be chosen")
+        crs = study_area.estimate_utm_crs()
+    # 3. Check it is projected (metres), not degrees
+    if not crs.is_projected:
+        raise ValueError(f"Target CRS {crs} is not projected; use one in metres")
+    return crs
 
 
-def reproject_raster(src_path, dst_path, target_crs):
+def reproject_raster(src_path, dst_path, target_crs, resampling="bilinear"):
     """Move a raster to the target projected CRS.
 
     Task:    T21 (day 5, due 17 Dec)
-    Inputs:  source and destination paths, target CRS.
+    Inputs:  source and destination paths, target CRS, resampling method
+    ("bilinear" for index inputs, "nearest" for masks).
     Returns: dst_path.
     """
-    # 1. Compute the new transform and size with Rasterio.
-    # 2. Resample (bilinear for indices inputs, nearest for masks).
-    # 3. Write the result to dst_path (in the work folder).
-    # 4. Skip the work if the raster is already in the target CRS.
-    raise NotImplementedError("T21 reproject_raster: not built yet")
+    src_path, dst_path = Path(src_path), Path(dst_path)
+    if resampling not in ("bilinear", "nearest"):
+        raise ValueError("resampling must be 'bilinear' or 'nearest'")
+    target = rasterio.crs.CRS.from_user_input(target_crs)
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(src_path) as src:
+        if src.crs is None:
+            raise ValueError(f"{src_path.name} has no CRS, so it cannot be reprojected")
+        # 4. Skip the work if already in the target CRS (copy, so dst_path exists)
+        if src.crs == target:
+            shutil.copy2(src_path, dst_path)
+            return dst_path
+        # Keep the nodata value, so fill pixels do not blend into the edges
+        nodata = src.nodata
+        if nodata is None and src.dtypes[0] in ("uint8", "uint16"):
+            nodata = 0
+        # 1. Compute the new transform and size
+        transform, width, height = calculate_default_transform(
+            src.crs, target, src.width, src.height, *src.bounds
+        )
+        profile = src.profile.copy()
+        profile.update(crs=target, transform=transform, width=width,
+                       height=height, nodata=nodata, tiled=False)
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+        # 2. and 3. Resample each band and write to dst_path
+        with rasterio.open(dst_path, "w", **profile) as dst:
+            for band in range(1, src.count + 1):
+                reproject(
+                    source=rasterio.band(src, band),
+                    destination=rasterio.band(dst, band),
+                    src_transform=src.transform, src_crs=src.crs, src_nodata=nodata,
+                    dst_transform=transform, dst_crs=target, dst_nodata=nodata,
+                    resampling=getattr(Resampling, resampling),
+                )
+    return dst_path
 
 
 def clip_raster(src_path, dst_path, study_area):
@@ -245,12 +333,34 @@ def clip_raster(src_path, dst_path, study_area):
     Inputs:  source and destination paths, study_area GeoDataFrame.
     Returns: dst_path.
     """
-    # 1. Reproject the study area to the raster CRS.
-    # 2. Mask and crop with rasterio.mask.
-    # 3. Update the transform and size.
-    # 4. Write the result to dst_path.
-    raise NotImplementedError("T22 clip_raster: not built yet")
-
+    src_path, dst_path = Path(src_path), Path(dst_path)
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(src_path) as src:
+        if src.crs is None:
+            raise ValueError(f"{src_path.name} has no CRS, so it cannot be clipped")
+        # 1. Reproject the study area to the raster CRS
+        shapes = study_area.to_crs(src.crs).geometry
+        # Integer rasters need a nodata value for the cells outside the boundary
+        nodata = src.nodata
+        if nodata is None:
+            nodata = np.nan if src.dtypes[0].startswith("float") else 0
+        # 2. Mask and crop with rasterio.mask
+        try:
+            data, transform = mask(src, shapes, crop=True, nodata=nodata, filled=True)
+        except ValueError as error:
+            raise ValueError(
+                f"The study area does not overlap {src_path.name}: {error}"
+            ) from error
+        # 3. Update the transform and size
+        profile = src.profile.copy()
+        profile.update(height=data.shape[1], width=data.shape[2],
+                       transform=transform, nodata=nodata, tiled=False)
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+    # 4. Write the result to dst_path
+    with rasterio.open(dst_path, "w", **profile) as dst:
+        dst.write(data)
+    return dst_path
 
 # ----------------------------------------------------------------------
 # INDICES
@@ -266,7 +376,12 @@ def normalized_difference(a, b):
     # 1. Compute (a - b) / (a + b) with NumPy.
     # 2. Return NaN where the denominator is zero.
     # 3. Used by NDVI, NDWI, MNDWI, NDBI and NBR.
-    raise NotImplementedError("T23 normalized_difference: not built yet")
+    a = np.asarray(a, dtype="float32")
+    b = np.asarray(b, dtype="float32")
+    total = a + b
+    with np.errstate(divide="ignore", invalid="ignore"):
+        result = np.where(total == 0, np.nan, (a - b) / total)
+    return result.astype("float32")
 
 
 def calc_ndvi(nir, red):
@@ -277,7 +392,7 @@ def calc_ndvi(nir, red):
     Returns: index array.
     """
     # 1. Call normalized_difference(nir, red).
-    raise NotImplementedError("T24 calc_ndvi: not built yet")
+    return normalized_difference(nir, red)
 
 
 def calc_ndwi(green, nir):
@@ -288,7 +403,7 @@ def calc_ndwi(green, nir):
     Returns: index array.
     """
     # 1. Call normalized_difference(green, nir).
-    raise NotImplementedError("T25 calc_ndwi: not built yet")
+    return normalized_difference(green, nir)
 
 
 def calc_mndwi(green, swir1):
