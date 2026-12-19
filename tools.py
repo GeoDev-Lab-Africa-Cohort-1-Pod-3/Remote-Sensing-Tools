@@ -8,7 +8,6 @@ working code, keep the docstring up to date, and mark the task Done.
 pipeline.py calls these functions. The full list is at the bottom of this file.
 """
 
-from curses import window
 from pathlib import Path 
 import shutil
 import re
@@ -82,8 +81,8 @@ INDEX_REQUIRED_BANDS = {
 SAVI_L = 0.5
 EVI_G, EVI_C1, EVI_C2, EVI_L = 2.5, 6.0, 7.5, 1.0
 
-# INDEX_FUNCTIONS maps an index name to its function. Fill it in once the
-# calc_ functions exist: {"ndvi": calc_ndvi, ...}. It is used by run_index().
+# INDEX_FUNCTIONS maps an index name to its function. It is filled in
+# after the calc_ functions are defined (T31) and is used by run_index().
 INDEX_FUNCTIONS = {}
 
 # Output settings.
@@ -617,7 +616,7 @@ def calc_mndwi(green, swir1):
     Returns: index array.
     """
     # 1. Call normalized_difference(green, swir1).
-    raise NotImplementedError("T26 calc_mndwi: not built yet")
+    return normalized_difference(green, swir1)
 
 
 def calc_evi(nir, red, blue):
@@ -628,8 +627,18 @@ def calc_evi(nir, red, blue):
     Returns: index array.
     """
     # 1. Use the EVI formula with the constants EVI_G, EVI_C1, EVI_C2 and EVI_L from the key variables.
+    nir = np.asarray(nir, dtype=float)
+    red = np.asarray(red, dtype=float)
+    blue = np.asarray(blue, dtype=float)
+    numerator = EVI_G * (nir - red)
+    denominator = nir + (EVI_C1 * red) - (EVI_C2 * blue) + EVI_L
     # 2. Return NaN where the denominator is zero.
-    raise NotImplementedError("T27 calc_evi: not built yet")
+    return np.divide(
+        numerator,
+        denominator,
+        out=np.full(np.broadcast(nir, red, blue).shape, np.nan, dtype=float),
+        where=denominator != 0,
+    )
 
 
 def calc_savi(nir, red, L=SAVI_L):
@@ -640,8 +649,17 @@ def calc_savi(nir, red, L=SAVI_L):
     Returns: index array.
     """
     # 1. Use ((nir - red) / (nir + red + L)) * (1 + L).
+    nir = np.asarray(nir, dtype=float)
+    red = np.asarray(red, dtype=float)
+    numerator = (nir - red) * (1 + L)
+    denominator = nir + red + L
     # 2. Return NaN where the denominator is zero.
-    raise NotImplementedError("T28 calc_savi: not built yet")
+    return np.divide(
+        numerator,
+        denominator,
+        out=np.full(np.broadcast(nir, red).shape, np.nan, dtype=float),
+        where=denominator != 0,
+    )
 
 
 def calc_ndbi(swir1, nir):
@@ -652,7 +670,7 @@ def calc_ndbi(swir1, nir):
     Returns: index array.
     """
     # 1. Call normalized_difference(swir1, nir).
-    raise NotImplementedError("T29 calc_ndbi: not built yet")
+    return normalized_difference(swir1, nir)
 
 
 def calc_nbr(nir, swir2):
@@ -663,7 +681,7 @@ def calc_nbr(nir, swir2):
     Returns: index array.
     """
     # 1. Call normalized_difference(nir, swir2).
-    raise NotImplementedError("T30 calc_nbr: not built yet")
+    return normalized_difference(nir, swir2)
 
 
 def run_index(index_name, bands):
@@ -674,10 +692,44 @@ def run_index(index_name, bands):
     Returns: index array.
     """
     # 1. Look up the function in INDEX_FUNCTIONS.
-    # 2. Pull the needed bands from the dict using INDEX_REQUIRED_BANDS.
-    # 3. Call the function and return the array.
     # 4. Raise a clear error for an unknown index.
-    raise NotImplementedError("T31 run_index: not built yet")
+    if not isinstance(index_name, str):
+        raise ValueError(
+            f"Unknown index {index_name!r}. "
+            f"Choose one of: {', '.join(sorted(INDEX_FUNCTIONS))}."
+        )
+    name = index_name.strip().lower()
+    if name not in INDEX_FUNCTIONS:
+        raise ValueError(
+            f"Unknown index {index_name!r}. "
+            f"Choose one of: {', '.join(sorted(INDEX_FUNCTIONS))}."
+        )
+    # 2. Pull the needed bands from the dict using INDEX_REQUIRED_BANDS.
+    required_bands = INDEX_REQUIRED_BANDS[name]
+    missing_bands = [band for band in required_bands if band not in bands]
+    if missing_bands:
+        raise ValueError(
+            f"Index {name!r} needs bands {', '.join(required_bands)}; "
+            f"missing: {', '.join(missing_bands)}."
+        )
+    # 3. Call the function and return the array.
+    return INDEX_FUNCTIONS[name](*[bands[band] for band in required_bands])
+
+
+# T31: fill INDEX_FUNCTIONS now that every calc_ function above exists.
+# It is declared empty with the key variables because the functions are
+# not defined yet at that point in the file.
+INDEX_FUNCTIONS.update(
+    {
+        "ndvi": calc_ndvi,
+        "ndwi": calc_ndwi,
+        "mndwi": calc_mndwi,
+        "evi": calc_evi,
+        "savi": calc_savi,
+        "ndbi": calc_ndbi,
+        "nbr": calc_nbr,
+    }
+)
 
 
 # ----------------------------------------------------------------------
@@ -744,6 +796,19 @@ def build_processing_report(run_info, report_dir):
 # ----------------------------------------------------------------------
 # QUALITY CHECKS
 # ----------------------------------------------------------------------
+# In VALID_RANGES, replace the two None lines:
+#     # EVI is not strictly bounded; -1 to 1 is the usual range for valid land
+#     # surfaces. Stray cells outside it are noise, which the percentage absorbs.
+#     "evi": (-1.0, 1.0),
+#     # SAVI = (NIR - Red) / (NIR + Red + L) * (1 + L); with L = 0.5 it can
+#     # reach about -1.5 to 1.5.
+#     "savi": (-1.5, 1.5),
+#
+# And replace the two percentages:
+#     # Fail if more than 20% of cells are NaN, inf or nodata (clouds, edges, gaps).
+#     MAX_NODATA_PERCENT = 20
+#     # Fail if more than 1% of valid cells fall outside the expected index range.
+#     MAX_OUT_OF_RANGE_PERCENT = 1
 
 def check_crs_and_extent(raster_path, study_area, target_crs):
     """Check CRS and extent match the study area.
@@ -755,8 +820,39 @@ def check_crs_and_extent(raster_path, study_area, target_crs):
     # 1. Compare the raster CRS to the target CRS.
     # 2. Check the raster extent covers the study area (allow a small tolerance).
     # 3. Return passed and a short message.
-    raise NotImplementedError("T40 check_crs_and_extent: not built yet")
 
+    # 1. Compare the raster CRS to the target CRS.
+    with rasterio.open(raster_path) as src:
+        raster_crs = src.crs
+        bounds = src.bounds
+        pixel_size = max(abs(src.res[0]), abs(src.res[1]))
+    if raster_crs is None:
+        return {"passed": False, "message": "Raster has no CRS."}
+    target = CRS.from_user_input(target_crs)
+    if CRS.from_user_input(raster_crs.to_wkt()) != target:
+        return {
+            "passed": False,
+            "message": f"CRS mismatch: raster is {raster_crs.to_string()}, "
+                       f"expected {target.to_string()}.",
+        }
+
+    # 2. Check the raster extent covers the study area (tolerance: one pixel).
+    area = study_area.to_crs(target)
+    minx, miny, maxx, maxy = area.total_bounds
+    tol = pixel_size
+    covers = (
+        bounds.left <= minx + tol
+        and bounds.bottom <= miny + tol
+        and bounds.right >= maxx - tol
+        and bounds.top >= maxy - tol
+    )
+    if not covers:
+        return {"passed": False,
+                "message": "Raster extent does not cover the study area."}
+
+    # 3. Return passed and a short message.
+    return {"passed": True,
+            "message": "CRS matches and the extent covers the study area."}
 
 def check_nodata_and_nan(array):
     """Check the share of nodata, NaN and inf cells.
@@ -767,8 +863,29 @@ def check_nodata_and_nan(array):
     """
     # 1. Count NaN, inf and nodata cells.
     # 2. Compute the percentage of all cells.
+    # 3. Pass if it is below MAX_NODATA_PERCENT.   
+
+    array = np.asarray(array, dtype="float64")
+    total = array.size
+    if total == 0:
+        return {"passed": False, "percent_bad": 100.0, "message": "Array is empty."}
+    
+    # 1. Count NaN, inf and nodata cells.
+    n_nan = int(np.isnan(array).sum())
+    n_inf = int(np.isinf(array).sum())
+    n_nodata = int((array == NODATA_VALUE).sum())
+    
+    # 2. Compute the percentage of all cells.
+    percent_bad = 100.0 * (n_nan + n_inf + n_nodata) / total
+    
     # 3. Pass if it is below MAX_NODATA_PERCENT.
-    raise NotImplementedError("T41 check_nodata_and_nan: not built yet")
+    passed = percent_bad < MAX_NODATA_PERCENT
+    return {
+        "passed": passed,
+        "percent_bad": round(percent_bad, 2),
+        "message": f"{percent_bad:.2f}% bad cells (NaN {n_nan}, inf {n_inf}, "
+                   f"nodata {n_nodata}); limit {MAX_NODATA_PERCENT}%.",
+    }
 
 
 def check_value_range(array, index_name):
@@ -781,7 +898,33 @@ def check_value_range(array, index_name):
     # 1. Look up the valid range in VALID_RANGES.
     # 2. Compute min and max ignoring NaN.
     # 3. Pass if the share of out-of-range cells is below MAX_OUT_OF_RANGE_PERCENT.
-    raise NotImplementedError("T42 check_value_range: not built yet")
+    
+    # 1. Look up the valid range in VALID_RANGES.
+    valid = VALID_RANGES.get(str(index_name).lower())
+    if valid is None:
+        return {"passed": False, "min": None, "max": None,
+                    "message": f"No valid range set for {index_name}."}
+    low, high = valid
+    
+    # 2. Compute min and max ignoring NaN (and inf / nodata).
+    array = np.asarray(array, dtype="float64")
+    good = array[np.isfinite(array) & (array != NODATA_VALUE)]
+    if good.size == 0:
+        return {"passed": False, "min": None, "max": None,
+                "message": "No valid cells to check."}
+    vmin, vmax = float(good.min()), float(good.max())
+    
+    # 3. Pass if the share of out-of-range cells is below MAX_OUT_OF_RANGE_PERCENT.
+    percent_out = 100.0 * ((good < low) | (good > high)).sum() / good.size
+    passed = percent_out < MAX_OUT_OF_RANGE_PERCENT
+    return {
+        "passed": passed,
+        "min": vmin,
+        "max": vmax,
+        "message": f"{index_name}: {percent_out:.2f}% of cells outside "
+                   f"[{low}, {high}] (min {vmin:.3f}, max {vmax:.3f}); "
+                   f"limit {MAX_OUT_OF_RANGE_PERCENT}%.",
+    }
 
 
 def run_quality_checks(raster_path, index_name, study_area, target_crs):
@@ -795,7 +938,21 @@ def run_quality_checks(raster_path, index_name, study_area, target_crs):
     # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
     # 3. Collect the results in one dict.
     # 4. overall_passed is True only if every check passed.
-    raise NotImplementedError("T47 run_quality_checks: not built yet")
+    
+    # 1. Read the raster with read_raster().
+    array, _profile = read_raster(raster_path)
+    
+    # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
+    # 3. Collect the results in one dict.
+    results = {
+        "crs_and_extent": check_crs_and_extent(raster_path, study_area, target_crs),
+        "nodata_and_nan": check_nodata_and_nan(array),
+        "value_range": check_value_range(array, index_name),
+    }
+    
+    # 4. overall_passed is True only if every check passed.
+    results["overall_passed"] = all(r["passed"] for r in results.values())
+    return results
 
 
 def write_check_report(check_results, report_dir):
