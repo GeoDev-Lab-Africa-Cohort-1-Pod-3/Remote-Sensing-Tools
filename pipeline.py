@@ -311,13 +311,59 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
     Inputs:  sensor, year, analysis, study area, CRS and any settings from ask_adjustment().
     Returns: result dict with the work file path and run details.
     """
-    # 1. Find the scene for the chosen year (tools.find_image_files, tools.get_acquisition_year).
-    # 2. tools.detect_sensor, then tools.verify_bands. Stop with a clear message if bands are missing.
-    # 3. Read the bands, reproject (tools.reproject_raster) and clip (tools.clip_raster) into the TEMP_DIR work folder.
-    # 4. Run the index with tools.run_index.
-    # 5. Save the result in the work folder only. Nothing is exported yet.
-    raise NotImplementedError("T43 process_one_sensor: not built yet")
+    settings = settings or {}
+    target_crs = settings.get("target_crs", target_crs)
+    sensor_dir = {"landsat": LANDSAT_DIR, "sentinel2": SENTINEL_DIR}[sensor]
 
+    # 1. Find the scene for the chosen year.
+    scenes = [
+        path for path in tools.find_image_files(sensor_dir)
+        if tools.get_acquisition_year(path, sensor) == year
+    ]
+    if not scenes:
+        raise ValueError(f"No {sensor} image from {year} was found in {sensor_dir}.")
+    scene = scenes[0]
+
+    # 2. Confirm the sensor, then check the bands exist.
+    if tools.detect_sensor(scene) != sensor:
+        raise ValueError(f"{scene.name} does not look like {sensor} data.")
+
+    bands_ok, missing = tools.verify_bands(scene, sensor, analysis)
+    if not bands_ok:
+        raise ValueError(
+            f"{scene.name} is missing bands for {analysis.upper()}: {', '.join(missing)}."
+        )
+
+    # 3. Reproject and clip each band into the work folder, then read it.
+    work_dir = TEMP_DIR / f"{analysis}_{sensor}_{year}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    bands = {}
+    for band in tools.INDEX_REQUIRED_BANDS[analysis]:
+        source = tools.get_band_file(scene, sensor, band)
+        reprojected = tools.reproject_raster(
+            source, work_dir / f"{band}_reprojected.tif", target_crs
+        )
+        clipped = tools.clip_raster(
+            reprojected, work_dir / f"{band}_clipped.tif", study_area
+        )
+        bands[band], profile = tools.read_raster(clipped)
+
+    # 4. Run the index.
+    index_array = tools.run_index(analysis, bands)
+
+    # 5. Save the result in the work folder only. Nothing is exported yet.
+    work_path = work_dir / f"{analysis}_{sensor}_{year}.tif"
+    tools.write_raster(index_array, profile, work_path)
+
+    return {
+        "sensor": sensor,
+        "year": year,
+        "analysis": analysis,
+        "scene": scene,
+        "target_crs": target_crs,
+        "work_path": work_path,
+    }
 
 def run_checks_gate(result, study_area, target_crs):
     """Step 7: quality check gate with adjust and rerun.
@@ -399,12 +445,62 @@ def main():
     Inputs:  none.
     Returns: none.
     """
-    # 1. tools.setup_logging.
-    # 2. organize_inputs, choose_year, choose_analysis, choose_sensor_mode.
-    # 3. process_one_sensor then run_checks_gate for each chosen sensor.
-    # 4. If both sensors ran, run_comparison.
-    # 5. export_outputs, then write_reports. Clean the TEMP_DIR work folder at the end.
-    raise NotImplementedError("T59 main: not built yet")
+    import shutil
+
+    # 1. Start logging.
+    logger = tools.setup_logging(LOG_DIR)
+    logger.info("Run started.")
+
+    # 2. Organize inputs and ask the user for the year, the analysis and the sensors.
+    inputs = organize_inputs()
+    study_area = inputs["study_area"]
+    year = choose_year(inputs["available_years"])
+    analysis = choose_analysis()
+    sensors = choose_sensor_mode(inputs["available_years"], year)
+    if not sensors:
+        print("Nothing to process. Stopping.")
+        return
+
+    target_crs = tools.get_target_crs(study_area)
+
+    # 3. Process each chosen sensor, then pass it through the quality gate.
+    passed = {}
+    try:
+        for sensor in sensors:
+            result = process_one_sensor(
+                sensor, year, analysis, study_area, target_crs, settings=None
+            )
+            result = run_checks_gate(result, study_area, target_crs)
+            if result is None:
+                print(f"Stopped: the {sensor} result did not pass its checks.")
+                return
+            passed[sensor] = result
+
+        # 4. If both sensors ran, compare them.
+        comparison = None
+        if len(passed) == 2:
+            comparison = run_comparison(passed["landsat"], passed["sentinel2"])
+            if comparison is None:
+                print("Stopped: the Landsat and Sentinel-2 comparison did not pass.")
+                return
+
+        # 5. Export only now, then write the reports.
+        exported = export_outputs(list(passed.values()), comparison)
+        run_info = {
+            "year": year,
+            "analysis": analysis,
+            "sensors": sensors,
+            "results": list(passed.values()),
+            "comparison": comparison,
+            "exported": exported,
+        }
+        write_reports(run_info)
+        logger.info("Run finished.")
+        print("\nRun finished.")
+
+    finally:
+        # Clean the temporary work folder, even if something failed.
+        shutil.rmtree(TEMP_DIR, ignore_errors=True)
 
 
 

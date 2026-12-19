@@ -8,15 +8,18 @@ working code, keep the docstring up to date, and mark the task Done.
 pipeline.py calls these functions. The full list is at the bottom of this file.
 """
 
+from curses import window
 from pathlib import Path 
 import shutil
+from turtle import left
 
 import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.mask import mask
-from rasterio.warp import calculate_default_transform, reproject, Resampling
+from rasterio.warp import calculate_default_transform, reproject, Resampling, transform_bounds
+from rasterio.windows import from_bounds
 from shapely.geometry import box
 from pyproj import CRS
 
@@ -672,11 +675,41 @@ def align_rasters(landsat_path, sentinel_path):
     Inputs:  the two result rasters for the same area, date and analysis.
     Returns: (landsat_array, sentinel_array) with identical shape.
     """
-    # 1. Resample the Sentinel-2 result to the Landsat grid (team to confirm the common resolution).
+   # Read straight with Rasterio so nodata becomes NaN.
+    with rasterio.open(landsat_path) as ls:
+        landsat = ls.read(1, masked=True).astype("float32").filled(np.nan)
+        ls_crs, ls_transform, ls_bounds = ls.crs, ls.transform, ls.bounds
+   
+    # 1. Resample the Sentinel-2 result to the Landsat grid "average" uses all the
+    #    finer pixels that fall inside each Landsat cell.
+    with rasterio.open(sentinel_path) as s2:
+        source = s2.read(1, masked=True).astype("float32").filled(np.nan)
+        sentinel = np.full(landsat.shape, np.nan, dtype="float32")
+        reproject(
+            source, sentinel,
+            src_transform=s2.transform, src_crs=s2.crs, src_nodata=np.nan,
+            dst_transform=ls_transform, dst_crs=ls_crs, dst_nodata=np.nan,
+            resampling=Resampling.average,
+        )
+        s2_bounds = transform_bounds(s2.crs, ls_crs, *s2.bounds)
+
     # 2. Crop both to their shared extent.
+    left, bottom = max(ls_bounds.left, s2_bounds[0]), max(ls_bounds.bottom, s2_bounds[1])
+    right, top = min(ls_bounds.right, s2_bounds[2]), min(ls_bounds.top, s2_bounds[3])
+    if left >=right or bottom >= top:
+        raise ValueError("Landsat and Sentinel-2 results do not overlap")
+    window = from_bounds(left, bottom, right, top, transform=ls_transform)
+    window = window.round_offsets().round_lengths()
+    rows, cols = window.toslices()
+    landsat, sentinel = landsat[rows, cols], sentinel[rows, cols]
+
     # 3. Set cells to NaN in both arrays where either one is NaN.
+    invalid = ~np.isfinite(landsat) | ~np.isfinite(sentinel)
+    landsat[invalid] = np.nan
+    sentinel[invalid] = np.nan
+    
     # 4. Return the two arrays.
-    raise NotImplementedError("T49 align_rasters: not built yet")
+    return landsat, sentinel
 
 
 def compare_stats(landsat_array, sentinel_array):
@@ -686,11 +719,33 @@ def compare_stats(landsat_array, sentinel_array):
     Inputs:  aligned arrays from align_rasters().
     Returns: dict: mean_difference, mean_abs_difference, rmse, correlation, n_pixels.
     """
+    if landsat_array.shape != sentinel_array.shape:
+        raise ValueError("Arrays must have the same shape; run align_rasters() first")
+
     # 1. Ignore NaN cells.
+    valid = np.isfinite(landsat_array) & np.isfinite(sentinel_array)
+    a = landsat_array[valid].astype("float64")
+    b = sentinel_array[valid].astype("float64")
+    if a.size == 0:
+        raise ValueError("No cells are valid in both results, nothing to compare")
+
     # 2. Compute mean difference, mean absolute difference and RMSE.
+    diff = a - b
+
     # 3. Compute the Pearson correlation.
+    if a.size > 1 and a.std() > 0 and b.std() > 0:
+        correlation = float(np.corrcoef(a, b)[0, 1])
+    else:
+        correlation = float("nan")
+
     # 4. Return the numbers in a dict.
-    raise NotImplementedError("T50 compare_stats: not built yet")
+    return {
+        "mean_difference": float(diff.mean()),
+        "mean_abs_difference": float(np.abs(diff).mean()),
+        "rmse": float(np.sqrt(np.mean(diff ** 2))),
+        "correlation": correlation,
+        "n_pixels": int(a.size),
+    }
 
 
 def threshold_match(stats, thresholds):
@@ -698,13 +753,34 @@ def threshold_match(stats, thresholds):
 
     Task:    T51 (day 10, due 22 Dec)
     Inputs:  stats from compare_stats() and the THRESHOLDS dict from pipeline.py.
-    Returns: dict: passed for each metric plus overall_passed.
+    Returns: dict: True/False/None (skipped) for each metric, overall_passed, skipped.
     """
+    result = {}
+    skipped = []
+   
     # 1. Check mean_abs_difference and rmse are at or below their limits.
     # 2. Check correlation is at or above correlation_min.
+    # 1. and 2. (metric name, threshold name, comparison)
+    rules = (
+        ("mean_abs_difference", "mean_abs_difference", lambda v, lim: v <= lim),
+        ("rmse", "rmse", lambda v, lim: v <= lim),
+        ("correlation", "correlation_min", lambda v, lim: v >= lim),
+    )
+    for metric, key, passes in rules:
+        limit = thresholds.get(key)
+
     # 3. Skip any threshold that is still None and say so.
+    if limit is None:
+        result[metric] = None
+        skipped.append(metric)
+    else:
+        result[metric] = bool(passes(stats[metric], limit))  # NaN fails
+
     # 4. overall_passed is True only if every checked metric passed.
-    raise NotImplementedError("T51 threshold_match: not built yet")
+    checked = [result[m] for m, _, _ in rules if result[m] is not None]
+    result["overall_passed"] = bool(checked) and all(checked)
+    result["skipped"] = skipped
+    return result
 
 
 def write_comparison_report(stats, match_result, out_dir):
