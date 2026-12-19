@@ -445,12 +445,62 @@ def main():
     Inputs:  none.
     Returns: none.
     """
-    # 1. tools.setup_logging.
-    # 2. organize_inputs, choose_year, choose_analysis, choose_sensor_mode.
-    # 3. process_one_sensor then run_checks_gate for each chosen sensor.
-    # 4. If both sensors ran, run_comparison.
-    # 5. export_outputs, then write_reports. Clean the TEMP_DIR work folder at the end.
-    raise NotImplementedError("T59 main: not built yet")
+    import shutil
+
+    # 1. Start logging.
+    logger = tools.setup_logging(LOG_DIR)
+    logger.info("Run started.")
+
+    # 2. Organize inputs and ask the user for the year, the analysis and the sensors.
+    inputs = organize_inputs()
+    study_area = inputs["study_area"]
+    year = choose_year(inputs["available_years"])
+    analysis = choose_analysis()
+    sensors = choose_sensor_mode(inputs["available_years"], year)
+    if not sensors:
+        print("Nothing to process. Stopping.")
+        return
+
+    target_crs = tools.get_target_crs(study_area)
+
+    # 3. Process each chosen sensor, then pass it through the quality gate.
+    passed = {}
+    try:
+        for sensor in sensors:
+            result = process_one_sensor(
+                sensor, year, analysis, study_area, target_crs, settings=None
+            )
+            result = run_checks_gate(result, study_area, target_crs)
+            if result is None:
+                print(f"Stopped: the {sensor} result did not pass its checks.")
+                return
+            passed[sensor] = result
+
+        # 4. If both sensors ran, compare them.
+        comparison = None
+        if len(passed) == 2:
+            comparison = run_comparison(passed["landsat"], passed["sentinel2"])
+            if comparison is None:
+                print("Stopped: the Landsat and Sentinel-2 comparison did not pass.")
+                return
+
+        # 5. Export only now, then write the reports.
+        exported = export_outputs(list(passed.values()), comparison)
+        run_info = {
+            "year": year,
+            "analysis": analysis,
+            "sensors": sensors,
+            "results": list(passed.values()),
+            "comparison": comparison,
+            "exported": exported,
+        }
+        write_reports(run_info)
+        logger.info("Run finished.")
+        print("\nRun finished.")
+
+    finally:
+        # Clean the temporary work folder, even if something failed.
+        shutil.rmtree(TEMP_DIR, ignore_errors=True)
 
 
 
