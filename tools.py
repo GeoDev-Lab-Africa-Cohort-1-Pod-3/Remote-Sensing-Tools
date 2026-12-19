@@ -208,11 +208,27 @@ def find_image_files(sensor_folder):
     Inputs:  sensor_folder: INPUT_DIR / LANDSAT_FOLDER or INPUT_DIR / SENTINEL_FOLDER.
     Returns: list of Path objects.
     """
-    # 1. Walk the folder.
-    # 2. Keep supported raster files and scene folders only (.tif, .tiff, .jp2).
-    # 3. Ignore .gitkeep and hidden files.
-    # 4. Return an empty list if nothing is found (the caller decides what to tell the user).
-    raise NotImplementedError("T12 find_image_files: not built yet")
+    sensor_folder = Path(sensor_folder)
+
+    # 4. Return an empty list if the folder is missing or holds nothing.
+    if not sensor_folder.is_dir():
+        return []
+
+    images = []
+    # 1. Walk the folder (sorted, so the order is the same every time).
+    for item in sorted(sensor_folder.iterdir()):
+        # 3. Ignore .gitkeep and any hidden file or folder.
+        if item.name.startswith("."):
+            continue
+        # 2. Keep scene folders that contain rasters...
+        if item.is_dir():
+            if _has_raster_files(item):
+                images.append(item)
+        # 2. ...and raster files that sit directly in the folder.
+        elif item.suffix.lower() in SUPPORTED_EXTENSIONS:
+            images.append(item)
+
+    return images
 
 
 def list_available_years(input_dir):
@@ -268,6 +284,44 @@ def verify_bands(scene, sensor, index_name):
     # 4. Return the result without stopping, so the pipeline can show a friendly message.
     raise NotImplementedError("T15 verify_bands: not built yet")
 
+# ----------------------------------------------------------------------
+# HELPERS FOR T12 AND T14 (find scenes and their band files)
+# ----------------------------------------------------------------------
+
+# File types the tool can read. Landsat files end in .TIF (capitals), so the
+# endings are always compared in lower case.
+SUPPORTED_EXTENSIONS = (".tif", ".tiff", ".jp2")
+
+
+def _is_raster_file(path):
+    """True for a real, visible raster file (not .gitkeep, not hidden)."""
+    return (
+        path.is_file()
+        and not path.name.startswith(".")
+        and path.suffix.lower() in SUPPORTED_EXTENSIONS
+    )
+
+
+def _has_raster_files(folder):
+    """True if a folder holds at least one raster file at any depth."""
+    return any(_is_raster_file(p) for p in folder.rglob("*"))
+
+
+def _scene_prefix(path):
+    """The part of a band file name that identifies the scene.
+
+    LC09_..._T1_SR_B4.TIF              -> LC09_..._T1
+    T31NEJ_20250111T100301_B04_10m.jp2 -> T31NEJ_20250111T100301
+    """
+    name = path.stem
+    match = re.search(r"_(?:SR|ST|QA)_|_B\d", name)
+    return name[:match.start()] if match else name
+
+
+def _resolution(path):
+    """Pixel size in metres from names like ..._B04_10m.jp2 (0 if absent)."""
+    match = re.search(r"_(\d+)m(?=\.)", path.name)
+    return int(match.group(1)) if match else 0
 
 # ----------------------------------------------------------------------
 # RASTER READ AND WRITE
