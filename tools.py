@@ -43,12 +43,25 @@ BAND_MAPS = {
        "swir1": "SR_B6",
        "swir2": "SR_B7"
     },
-    "sentinel2": {},
+          "sentinel2": {
+        "blue": "B02",
+        "green": "B03",
+        "red": "B04",
+        "nir": "B08",
+        "swir1": "B11",
+        "swir2": "B12",
+    },
 }
 
 # Product type: Landsat 8/9 Collection 2 Level-2 Surface Reflectance
 # Reflectance scale factor: 0.0000275
 # Reflectance offset: -0.2
+
+# Product type: Sentinel-2 Level-2A Surface Reflectance
+# B02, B03, B04 and B08 are 10 m pixels; B11 and B12 are 20 m pixels.
+# Reflectance scale factor = (DN + BOA_ADD_OFFSET) / 10000. Products processed
+# with baseline 04.00 or later (from about January 2022) carry an offset of -1000; older products have 0. Check the scene's
+# MTD_MSIL2A.xml file before scaling.
 
 # Bands each index needs.
 INDEX_REQUIRED_BANDS = {
