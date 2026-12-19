@@ -265,11 +265,54 @@ def get_band_file(scene, sensor, band_name):
     Inputs:  scene: scene folder or file. band_name: a generic name such as "nir" or "red".
     Returns: Path to the band file.
     """
-    # 1. Translate the generic band name into the sensor band name with BAND_MAPS.
-    # 2. Search the scene for the file that matches it.
-    # 3. Raise a clear error if the file is missing.
-    raise NotImplementedError("T14 get_band_file: not built yet")
+    scene = Path(scene)
 
+    # 1. Translate the generic band name into the sensor band name with BAND_MAPS.
+    if sensor not in BAND_MAPS:
+        raise ValueError(
+            f"Unknown sensor '{sensor}'. Expected one of: {list(BAND_MAPS)}"
+        )
+    if band_name not in BAND_MAPS[sensor]:
+        raise ValueError(
+            f"Unknown band '{band_name}' for {sensor}. "
+            f"Expected one of: {list(BAND_MAPS[sensor])}"
+        )
+    sensor_band = BAND_MAPS[sensor][band_name]
+    if sensor_band is None:
+        raise ValueError(
+            f"BAND_MAPS['{sensor}']['{band_name}'] has not been filled in yet."
+        )
+
+    # 2. Search the scene for the file that matches it.
+    if scene.is_dir():
+        candidates = [p for p in scene.rglob("*") if _is_raster_file(p)]
+    elif scene.is_file():
+        # Loose band files: only use neighbours from the same scene.
+        prefix = _scene_prefix(scene)
+        candidates = [
+            p for p in scene.parent.iterdir()
+            if _is_raster_file(p) and _scene_prefix(p) == prefix
+        ]
+    else:
+        raise FileNotFoundError(f"Scene not found: {scene}")
+
+    # The band code must stand alone in the file name (B04 yes, B041 no).
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9])" + re.escape(sensor_band) + r"(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )
+    matches = [p for p in candidates if pattern.search(p.name)]
+
+    # 3. Raise a clear error if the file is missing.
+    if not matches:
+        raise FileNotFoundError(
+            f"No file for band '{band_name}' ({sensor_band}) "
+            f"in the {sensor} scene {scene}"
+        )
+
+    # If several resolutions exist (R10m, R20m, R60m) use the finest one.
+    matches.sort(key=lambda p: (_resolution(p), str(p)))
+    return matches[0]
 
 def verify_bands(scene, sensor, index_name):
     """Check the required bands exist before processing starts.
