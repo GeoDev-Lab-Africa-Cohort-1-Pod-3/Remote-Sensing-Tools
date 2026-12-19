@@ -320,11 +320,27 @@ def verify_bands(scene, sensor, index_name):
     Inputs:  scene, sensor and index_name such as "ndvi".
     Returns: (True or False, list of missing bands).
     """
+    index_name = index_name.lower()
+
     # 1. Look up the bands the index needs in INDEX_REQUIRED_BANDS.
+    if index_name not in INDEX_REQUIRED_BANDS:
+        raise ValueError(
+            f"Unknown index '{index_name}'. "
+            f"Expected one of: {list(INDEX_REQUIRED_BANDS)}"
+        )
+    required = INDEX_REQUIRED_BANDS[index_name]
+
     # 2. Call get_band_file() for each one.
     # 3. Collect the bands that are missing.
+    missing = []
+    for band_name in required:
+        try:
+            get_band_file(scene, sensor, band_name)
+        except FileNotFoundError:
+            missing.append(band_name)
+
     # 4. Return the result without stopping, so the pipeline can show a friendly message.
-    raise NotImplementedError("T15 verify_bands: not built yet")
+    return (len(missing) == 0, missing)
 
 # ----------------------------------------------------------------------
 # HELPERS FOR T12 AND T14 (find scenes and their band files)
