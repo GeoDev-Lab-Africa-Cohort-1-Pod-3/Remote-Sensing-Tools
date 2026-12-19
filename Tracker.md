@@ -62,15 +62,15 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 |---|---|---|---|---|---|---|
 | T08 | Fill BAND_MAPS for Landsat 8/9 (key variable) | tools.py | 30 | Thu 17 Dec | Abdulkareem Balikis | done |
 | T10 | `detect_sensor()`: Tell Landsat from Sentinel-2 | tools.py | 45 | Fri 18 Dec | Abdulkareem Balikis | done |
-| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | not-started |
-| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | not-started |
+| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | done |
+| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | done |
 
 ## 3. Jeremiah Salem
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T09 | Fill BAND_MAPS for Sentinel-2 (key variable) | tools.py | 30 | Thu 17 Dec | Jeremiah Salem | Done|
-| T12 | `find_image_files()`: List the images or scenes inside one sensor folder | tools.py | 30 | Fri 18 Dec | Jeremiah Salem | In progress |
+| T09 | Fill BAND_MAPS for Sentinel-2 (key variable) | tools.py | 30 | Thu 17 Dec | Jeremiah Salem | not-started |
+| T12 | `find_image_files()`: List the images or scenes inside one sensor folder | tools.py | 30 | Fri 18 Dec | Jeremiah Salem | not-started |
 | T14 | `get_band_file()`: Find the file for one band of one scene | tools.py | 45 | Sat 19 Dec | Jeremiah Salem | not-started |
 | T15 | `verify_bands()`: Check the required bands exist before processing starts | tools.py | 45 | Sun 20 Dec | Jeremiah Salem | not-started |
 
