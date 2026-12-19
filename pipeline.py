@@ -311,13 +311,59 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
     Inputs:  sensor, year, analysis, study area, CRS and any settings from ask_adjustment().
     Returns: result dict with the work file path and run details.
     """
-    # 1. Find the scene for the chosen year (tools.find_image_files, tools.get_acquisition_year).
-    # 2. tools.detect_sensor, then tools.verify_bands. Stop with a clear message if bands are missing.
-    # 3. Read the bands, reproject (tools.reproject_raster) and clip (tools.clip_raster) into the TEMP_DIR work folder.
-    # 4. Run the index with tools.run_index.
-    # 5. Save the result in the work folder only. Nothing is exported yet.
-    raise NotImplementedError("T43 process_one_sensor: not built yet")
+    settings = settings or {}
+    target_crs = settings.get("target_crs", target_crs)
+    sensor_dir = {"landsat": LANDSAT_DIR, "sentinel2": SENTINEL_DIR}[sensor]
 
+    # 1. Find the scene for the chosen year.
+    scenes = [
+        path for path in tools.find_image_files(sensor_dir)
+        if tools.get_acquisition_year(path, sensor) == year
+    ]
+    if not scenes:
+        raise ValueError(f"No {sensor} image from {year} was found in {sensor_dir}.")
+    scene = scenes[0]
+
+    # 2. Confirm the sensor, then check the bands exist.
+    if tools.detect_sensor(scene) != sensor:
+        raise ValueError(f"{scene.name} does not look like {sensor} data.")
+
+    bands_ok, missing = tools.verify_bands(scene, sensor, analysis)
+    if not bands_ok:
+        raise ValueError(
+            f"{scene.name} is missing bands for {analysis.upper()}: {', '.join(missing)}."
+        )
+
+    # 3. Reproject and clip each band into the work folder, then read it.
+    work_dir = TEMP_DIR / f"{analysis}_{sensor}_{year}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    bands = {}
+    for band in tools.INDEX_REQUIRED_BANDS[analysis]:
+        source = tools.get_band_file(scene, sensor, band)
+        reprojected = tools.reproject_raster(
+            source, work_dir / f"{band}_reprojected.tif", target_crs
+        )
+        clipped = tools.clip_raster(
+            reprojected, work_dir / f"{band}_clipped.tif", study_area
+        )
+        bands[band], profile = tools.read_raster(clipped)
+
+    # 4. Run the index.
+    index_array = tools.run_index(analysis, bands)
+
+    # 5. Save the result in the work folder only. Nothing is exported yet.
+    work_path = work_dir / f"{analysis}_{sensor}_{year}.tif"
+    tools.write_raster(index_array, profile, work_path)
+
+    return {
+        "sensor": sensor,
+        "year": year,
+        "analysis": analysis,
+        "scene": scene,
+        "target_crs": target_crs,
+        "work_path": work_path,
+    }
 
 def run_checks_gate(result, study_area, target_crs):
     """Step 7: quality check gate with adjust and rerun.
