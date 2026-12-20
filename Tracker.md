@@ -118,11 +118,11 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T44 | Set VALID_RANGES, MAX_NODATA_PERCENT, MAX_OUT_OF_RANGE_PERCENT (key variables) | tools.py | 30 | Fri 18 Dec | Toluwalase Odunjo | not-started |
-| T40 | `check_crs_and_extent()`: Check CRS and extent match the study area | tools.py | 30 | Sat 19 Dec | Toluwalase Odunjo | not-started |
-| T41 | `check_nodata_and_nan()`: Check the share of nodata, NaN and inf cells | tools.py | 30 | Sat 19 Dec | Toluwalase Odunjo | not-started |
-| T42 | `check_value_range()`: Check index values fall in the expected range | tools.py | 30 | Sun 20 Dec | Toluwalase Odunjo | not-started |
-| T47 | `run_quality_checks()`: Run all checks and return one pass/fail result | tools.py | 45 | Mon 21 Dec | Toluwalase Odunjo | not-started |
+| T44 | Set VALID_RANGES, MAX_NODATA_PERCENT, MAX_OUT_OF_RANGE_PERCENT (key variables) | tools.py | 30 | Fri 18 Dec | Toluwalase Odunjo | done |
+| T40 | `check_crs_and_extent()`: Check CRS and extent match the study area | tools.py | 30 | Sat 19 Dec | Toluwalase Odunjo | done |
+| T41 | `check_nodata_and_nan()`: Check the share of nodata, NaN and inf cells | tools.py | 30 | Sat 19 Dec | Toluwalase Odunjo | done |
+| T42 | `check_value_range()`: Check index values fall in the expected range | tools.py | 30 | Sun 20 Dec | Toluwalase Odunjo | done |
+| T47 | `run_quality_checks()`: Run all checks and return one pass/fail result | tools.py | 45 | Mon 21 Dec | Toluwalase Odunjo | done |
 
 ## 9. Ganiyu Kowiy
 

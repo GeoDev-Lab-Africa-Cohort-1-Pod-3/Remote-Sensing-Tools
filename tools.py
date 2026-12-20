@@ -581,6 +581,19 @@ def build_processing_report(run_info, report_dir):
 # ----------------------------------------------------------------------
 # QUALITY CHECKS
 # ----------------------------------------------------------------------
+# In VALID_RANGES, replace the two None lines:
+#     # EVI is not strictly bounded; -1 to 1 is the usual range for valid land
+#     # surfaces. Stray cells outside it are noise, which the percentage absorbs.
+#     "evi": (-1.0, 1.0),
+#     # SAVI = (NIR - Red) / (NIR + Red + L) * (1 + L); with L = 0.5 it can
+#     # reach about -1.5 to 1.5.
+#     "savi": (-1.5, 1.5),
+#
+# And replace the two percentages:
+#     # Fail if more than 20% of cells are NaN, inf or nodata (clouds, edges, gaps).
+#     MAX_NODATA_PERCENT = 20
+#     # Fail if more than 1% of valid cells fall outside the expected index range.
+#     MAX_OUT_OF_RANGE_PERCENT = 1
 
 def check_crs_and_extent(raster_path, study_area, target_crs):
     """Check CRS and extent match the study area.
@@ -592,8 +605,39 @@ def check_crs_and_extent(raster_path, study_area, target_crs):
     # 1. Compare the raster CRS to the target CRS.
     # 2. Check the raster extent covers the study area (allow a small tolerance).
     # 3. Return passed and a short message.
-    raise NotImplementedError("T40 check_crs_and_extent: not built yet")
 
+    # 1. Compare the raster CRS to the target CRS.
+    with rasterio.open(raster_path) as src:
+        raster_crs = src.crs
+        bounds = src.bounds
+        pixel_size = max(abs(src.res[0]), abs(src.res[1]))
+    if raster_crs is None:
+        return {"passed": False, "message": "Raster has no CRS."}
+    target = CRS.from_user_input(target_crs)
+    if CRS.from_user_input(raster_crs.to_wkt()) != target:
+        return {
+            "passed": False,
+            "message": f"CRS mismatch: raster is {raster_crs.to_string()}, "
+                       f"expected {target.to_string()}.",
+        }
+
+    # 2. Check the raster extent covers the study area (tolerance: one pixel).
+    area = study_area.to_crs(target)
+    minx, miny, maxx, maxy = area.total_bounds
+    tol = pixel_size
+    covers = (
+        bounds.left <= minx + tol
+        and bounds.bottom <= miny + tol
+        and bounds.right >= maxx - tol
+        and bounds.top >= maxy - tol
+    )
+    if not covers:
+        return {"passed": False,
+                "message": "Raster extent does not cover the study area."}
+
+    # 3. Return passed and a short message.
+    return {"passed": True,
+            "message": "CRS matches and the extent covers the study area."}
 
 def check_nodata_and_nan(array):
     """Check the share of nodata, NaN and inf cells.
@@ -604,8 +648,29 @@ def check_nodata_and_nan(array):
     """
     # 1. Count NaN, inf and nodata cells.
     # 2. Compute the percentage of all cells.
+    # 3. Pass if it is below MAX_NODATA_PERCENT.   
+
+    array = np.asarray(array, dtype="float64")
+    total = array.size
+    if total == 0:
+        return {"passed": False, "percent_bad": 100.0, "message": "Array is empty."}
+    
+    # 1. Count NaN, inf and nodata cells.
+    n_nan = int(np.isnan(array).sum())
+    n_inf = int(np.isinf(array).sum())
+    n_nodata = int((array == NODATA_VALUE).sum())
+    
+    # 2. Compute the percentage of all cells.
+    percent_bad = 100.0 * (n_nan + n_inf + n_nodata) / total
+    
     # 3. Pass if it is below MAX_NODATA_PERCENT.
-    raise NotImplementedError("T41 check_nodata_and_nan: not built yet")
+    passed = percent_bad < MAX_NODATA_PERCENT
+    return {
+        "passed": passed,
+        "percent_bad": round(percent_bad, 2),
+        "message": f"{percent_bad:.2f}% bad cells (NaN {n_nan}, inf {n_inf}, "
+                   f"nodata {n_nodata}); limit {MAX_NODATA_PERCENT}%.",
+    }
 
 
 def check_value_range(array, index_name):
@@ -618,7 +683,33 @@ def check_value_range(array, index_name):
     # 1. Look up the valid range in VALID_RANGES.
     # 2. Compute min and max ignoring NaN.
     # 3. Pass if the share of out-of-range cells is below MAX_OUT_OF_RANGE_PERCENT.
-    raise NotImplementedError("T42 check_value_range: not built yet")
+    
+    # 1. Look up the valid range in VALID_RANGES.
+    valid = VALID_RANGES.get(str(index_name).lower())
+    if valid is None:
+        return {"passed": False, "min": None, "max": None,
+                    "message": f"No valid range set for {index_name}."}
+    low, high = valid
+    
+    # 2. Compute min and max ignoring NaN (and inf / nodata).
+    array = np.asarray(array, dtype="float64")
+    good = array[np.isfinite(array) & (array != NODATA_VALUE)]
+    if good.size == 0:
+        return {"passed": False, "min": None, "max": None,
+                "message": "No valid cells to check."}
+    vmin, vmax = float(good.min()), float(good.max())
+    
+    # 3. Pass if the share of out-of-range cells is below MAX_OUT_OF_RANGE_PERCENT.
+    percent_out = 100.0 * ((good < low) | (good > high)).sum() / good.size
+    passed = percent_out < MAX_OUT_OF_RANGE_PERCENT
+    return {
+        "passed": passed,
+        "min": vmin,
+        "max": vmax,
+        "message": f"{index_name}: {percent_out:.2f}% of cells outside "
+                   f"[{low}, {high}] (min {vmin:.3f}, max {vmax:.3f}); "
+                   f"limit {MAX_OUT_OF_RANGE_PERCENT}%.",
+    }
 
 
 def run_quality_checks(raster_path, index_name, study_area, target_crs):
@@ -632,7 +723,21 @@ def run_quality_checks(raster_path, index_name, study_area, target_crs):
     # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
     # 3. Collect the results in one dict.
     # 4. overall_passed is True only if every check passed.
-    raise NotImplementedError("T47 run_quality_checks: not built yet")
+    
+    # 1. Read the raster with read_raster().
+    array, _profile = read_raster(raster_path)
+    
+    # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
+    # 3. Collect the results in one dict.
+    results = {
+        "crs_and_extent": check_crs_and_extent(raster_path, study_area, target_crs),
+        "nodata_and_nan": check_nodata_and_nan(array),
+        "value_range": check_value_range(array, index_name),
+    }
+    
+    # 4. overall_passed is True only if every check passed.
+    results["overall_passed"] = all(r["passed"] for r in results.values())
+    return results
 
 
 def write_check_report(check_results, report_dir):
