@@ -52,9 +52,9 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T43 | `process_one_sensor()`: Steps 2 to 6 for one sensor | pipeline.py | 60 | Mon 21 Dec | Francis Otia | not-started |
+| T43 | `process_one_sensor()`: Steps 2 to 6 for one sensor | pipeline.py | 60 | Mon 21 Dec | Francis Otia | done |
 | T60 | Agree and set THRESHOLDS (key variable) | pipeline.py | 30 | Mon 21 Dec | Francis Otia | not-started |
-| T59 | `main()`: Run the nine steps in order | pipeline.py | 60 | Tue 22 Dec | Francis Otia | not-started |
+| T59 | `main()`: Run the nine steps in order | pipeline.py | 60 | Tue 22 Dec | Francis Otia | done |
 
 ## 2. Abdulkareem Balikis
 
@@ -62,14 +62,14 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 |---|---|---|---|---|---|---|
 | T08 | Fill BAND_MAPS for Landsat 8/9 (key variable) | tools.py | 30 | Thu 17 Dec | Abdulkareem Balikis | done |
 | T10 | `detect_sensor()`: Tell Landsat from Sentinel-2 | tools.py | 45 | Fri 18 Dec | Abdulkareem Balikis | done |
-| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | not-started |
-| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | not-started |
+| T11 | `get_acquisition_year()`: Read the acquisition year of an image | tools.py | 45 | Sat 19 Dec | Abdulkareem Balikis | done |
+| T13 | `list_available_years()`: Work out which years can be processed for each sensor | tools.py | 30 | Sun 20 Dec | Abdulkareem Balikis | done |
 
 ## 3. Jeremiah Salem
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T09 | Fill BAND_MAPS for Sentinel-2 (key variable) | tools.py | 30 | Thu 17 Dec | Jeremiah Salem | not-started |
+| T09 | Fill BAND_MAPS for Sentinel-2 (key variable) | tools.py | 30 | Thu 17 Dec | Jeremiah Salem | done |
 | T12 | `find_image_files()`: List the images or scenes inside one sensor folder | tools.py | 30 | Fri 18 Dec | Jeremiah Salem | not-started |
 | T14 | `get_band_file()`: Find the file for one band of one scene | tools.py | 45 | Sat 19 Dec | Jeremiah Salem | not-started |
 | T15 | `verify_bands()`: Check the required bands exist before processing starts | tools.py | 45 | Sun 20 Dec | Jeremiah Salem | not-started |
@@ -97,12 +97,12 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T26 | `calc_mndwi()`: Modified Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T29 | `calc_ndbi()`: Normalized Difference Built-up Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T30 | `calc_nbr()`: Normalized Burn Ratio | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | not-started |
-| T27 | `calc_evi()`: Enhanced Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | not-started |
-| T28 | `calc_savi()`: Soil Adjusted Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | not-started |
-| T31 | `run_index()`: Pick and run the right index function | tools.py | 30 | Mon 21 Dec | Yakubu Enoch | not-started |
+| T26 | `calc_mndwi()`: Modified Normalized Difference Water Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | done |
+| T29 | `calc_ndbi()`: Normalized Difference Built-up Index | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | done |
+| T30 | `calc_nbr()`: Normalized Burn Ratio | tools.py | 20 | Sat 19 Dec | Yakubu Enoch | done |
+| T27 | `calc_evi()`: Enhanced Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | done |
+| T28 | `calc_savi()`: Soil Adjusted Vegetation Index | tools.py | 30 | Sun 20 Dec | Yakubu Enoch | done |
+| T31 | `run_index()`: Pick and run the right index function | tools.py | 30 | Mon 21 Dec | Yakubu Enoch | done |
 
 ## 7. Oloruntoba Christopher Eyitayo
 
@@ -136,11 +136,11 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
-| T49 | `align_rasters()`: Put the Landsat and Sentinel-2 results on the same grid | tools.py | 60 | Sun 20 Dec | Taiwo Ade-Onojobi | not-started |
-| T50 | `compare_stats()`: Measure how much the two results agree | tools.py | 45 | Sun 20 Dec | Taiwo Ade-Onojobi | not-started |
-| T51 | `threshold_match()`: Match the comparison numbers against the thresholds | tools.py | 45 | Mon 21 Dec | Taiwo Ade-Onojobi | not-started |
+| T49 | `align_rasters()`: Put the Landsat and Sentinel-2 results on the same grid | tools.py | 60 | Sun 20 Dec | Taiwo Ade-Onojobi | Done |
+| T50 | `compare_stats()`: Measure how much the two results agree | tools.py | 45 | Sun 20 Dec | Taiwo Ade-Onojobi | Done |
+| T51 | `threshold_match()`: Match the comparison numbers against the thresholds | tools.py | 45 | Mon 21 Dec | Taiwo Ade-Onojobi | Done |
 
-## 11. Onyekere Olachi Precious
+## 11. Onyekere Olachi Precious 
 
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
