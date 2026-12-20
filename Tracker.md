@@ -70,9 +70,9 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
 | T09 | Fill BAND_MAPS for Sentinel-2 (key variable) | tools.py | 30 | Thu 17 Dec | Jeremiah Salem | done |
-| T12 | `find_image_files()`: List the images or scenes inside one sensor folder | tools.py | 30 | Fri 18 Dec | Jeremiah Salem | not-started |
-| T14 | `get_band_file()`: Find the file for one band of one scene | tools.py | 45 | Sat 19 Dec | Jeremiah Salem | not-started |
-| T15 | `verify_bands()`: Check the required bands exist before processing starts | tools.py | 45 | Sun 20 Dec | Jeremiah Salem | not-started |
+| T12 | `find_image_files()`: List the images or scenes inside one sensor folder | tools.py | 30 | Fri 18 Dec | Jeremiah Salem | done |
+| T14 | `get_band_file()`: Find the file for one band of one scene | tools.py | 45 | Sat 19 Dec | Jeremiah Salem | done |
+| T15 | `verify_bands()`: Check the required bands exist before processing starts | tools.py | 45 | Sun 20 Dec | Jeremiah Salem | done |
 
 ## 4. Daniela Sunday
 
