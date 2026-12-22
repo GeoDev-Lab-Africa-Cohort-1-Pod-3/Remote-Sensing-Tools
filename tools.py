@@ -22,6 +22,8 @@ from rasterio.warp import calculate_default_transform, reproject, Resampling, tr
 from rasterio.windows import from_bounds
 from shapely.geometry import box
 from pyproj import CRS
+import logging
+from datetime import datetime
 
 # ----------------------------------------------------------------------
 # KEY VARIABLES
@@ -167,7 +169,7 @@ def get_acquisition_year(image_path, sensor):
     if sensor == "landsat":
         match = re.search(r"_(\d{8})_", filename)
 
-    elif sensor = "sentinel2":
+    elif sensor == "sentinel2":
        match = re.search(r"_(\d{8})T\d{6}", filename) 
 
     else:
@@ -181,23 +183,19 @@ def get_acquisition_year(image_path, sensor):
     search_dir = image_path if image_path.is_dir() else image_path.parent
 
     for metadata_file in search_dir.rglob("*"):
-        if metadata_file.suffix.lower() not in (".txt, .xml"):
+        if metadata_file.suffix.lower() not in (".txt", ".xml"):
             continue
 
-        metadata = metadata_file.read_file(
-            encoding=utf-8, errors="ignore"
-        )
+        metadata = metadata_file.read_text(encoding="utf-8", errors="ignore")
         date_match = re.search(
             r"\b(20\d{2})[-/]?(\d{2})[-/]?(\d{2})\b",
-            metadata
+            metadata,
         )
 
-        if date_watch:
-            return int(data_match.group(1))
+        if date_match:
+            return int(date_match.group(1))
 
-    raise ValueError(
-        f"Acquisition data not found for:{image_path}"
-    )        
+    raise ValueError(f"Acquisition date not found for: {image_path}")
 
 
 def find_image_files(sensor_folder):
@@ -760,10 +758,15 @@ def make_output_folder(output_dir, analysis, sensor, year):
     Returns: Path, named like "NDVI Landsat 2015".
     """
     # 1. Build the name from analysis, sensor and year.
-    # 2. Create the folder under output/. The same input overwrites, a new input creates a new folder.
-    # 3. Return the path.
-    raise NotImplementedError("T32 make_output_folder: not built yet")
+    labels = {"landsat": "Landsat", "sentinel2": "Sentinel-2"}
+    name = f"{str(analysis).upper()} {labels.get(sensor, sensor)} {year}"
 
+    # 2. Create the folder under output/. The same input overwrites, a new input creates a new folder.
+    folder = Path(output_dir) / name
+    folder.mkdir(parents=True, exist_ok=True)
+
+    # 3. Return the path.
+    return folder
 
 def save_index_raster(array, profile, folder, analysis, sensor, year):
     """Name and save the final index file.
@@ -773,9 +776,11 @@ def save_index_raster(array, profile, folder, analysis, sensor, year):
     Returns: Path of the GeoTIFF.
     """
     # 1. Build the file name from analysis, sensor and year.
+    file_name = f"{str(analysis).upper()}_{sensor}_{year}.tif"
+
     # 2. Call write_raster().
     # 3. Return the path.
-    raise NotImplementedError("T33 save_index_raster: not built yet")
+    return write_raster(array, profile, Path(folder) / file_name)
 
 
 def setup_logging(log_dir):
@@ -786,10 +791,28 @@ def setup_logging(log_dir):
     Returns: a configured logger.
     """
     # 1. Create a timestamped log file in logs/.
-    # 2. Send the same messages to the terminal.
-    # 3. Return the logger.
-    raise NotImplementedError("T34 setup_logging: not built yet")
+    log_dir = Path(log_dir)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / f"run_{datetime.now():%Y%m%d_%H%M%S}.log"
 
+    logger = logging.getLogger("remote_sensing_tool")
+    logger.setLevel(logging.INFO)
+    logger.handlers.clear()          # no duplicate lines if called twice
+    logger.propagate = False
+    formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s")
+
+    file_handler = logging.FileHandler(log_file, encoding="utf-8")
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+
+    # 2. Send the same messages to the terminal.
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    # 3. Return the logger.
+    logger.info("Log file: %s", log_file)
+    return logger
 
 # ----------------------------------------------------------------------
 # REPORTS
@@ -803,10 +826,56 @@ def build_processing_report(run_info, report_dir):
     Returns: Path of the report.
     """
     # 1. Turn run_info into a Pandas table.
+    rows = []
+
+    def add(section, item, value):
+        rows.append({"section": section, "item": item, "value": str(value)})
+
+    add("Run", "Generated", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    add("Run", "Year", run_info.get("year"))
+    add("Run", "Analysis", str(run_info.get("analysis", "")).upper())
+    add("Run", "Sensors", ", ".join(run_info.get("sensors", [])))
+
+    for result in run_info.get("results", []):
+        sensor = result.get("sensor", "unknown")
+        add("Inputs", f"{sensor} scene", result.get("scene"))
+        add("Inputs", f"{sensor} target CRS", result.get("target_crs"))
+        add("Outputs", f"{sensor} work file", result.get("work_path"))
+
     # 2. Add one row per step with its status.
+    # The report is only written after export, so every step before it passed.
+    comparison = run_info.get("comparison")
+    add("Steps", "2 to 6: detect, verify, reproject, clip, analyse", "done")
+    add("Steps", "7: quality checks", "passed")
+    if isinstance(comparison, dict):
+        match = comparison.get("match_result") or {}
+        add("Steps", "7: Landsat vs Sentinel-2 comparison",
+            "passed" if match.get("overall_passed", True) else "failed")
+        add("Outputs", "comparison report", comparison.get("report_path"))
+    else:
+        add("Steps", "7: Landsat vs Sentinel-2 comparison", "not run (one sensor)")
+    add("Steps", "8: export", "done")
+
+    for path in run_info.get("exported", []) or []:
+        add("Outputs", "exported file", path)
+
+    table = pd.DataFrame(rows)
+
     # 3. Save it in reports/ (CSV, plus a readable text summary).
+    report_dir = Path(report_dir)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    csv_path = report_dir / f"processing_report_{stamp}.csv"
+    table.to_csv(csv_path, index=False)
+
+    lines = ["PROCESSING REPORT", "=" * 50]
+    for section, group in table.groupby("section", sort=False):
+        lines.append(f"\n{section}")
+        lines += [f"  {row.item}: {row.value}" for row in group.itertuples()]
+    csv_path.with_suffix(".txt").write_text("\n".join(lines), encoding="utf-8")
+
     # 4. Return the path.
-    raise NotImplementedError("T35 build_processing_report: not built yet")
+    return csv_path
 
 
 # ----------------------------------------------------------------------
@@ -979,9 +1048,34 @@ def write_check_report(check_results, report_dir):
     Returns: Path of the report.
     """
     # 1. List each check with PASS or FAIL and its message.
+    names = {
+        "crs_and_extent": "CRS and extent",
+        "nodata_and_nan": "Nodata and NaN",
+        "value_range": "Value range",
+    }
+    check_lines = []
+    for key, check in check_results.items():
+        if key == "overall_passed":
+            continue
+        status = "PASS" if check.get("passed") else "FAIL"
+        check_lines.append(f"[{status}] {names.get(key, key)}: {check.get('message', '')}")
+
     # 2. Show the overall result at the top.
+    overall = "PASS" if check_results.get("overall_passed") else "FAIL"
+    lines = [
+        "QUALITY CHECK REPORT",
+        "=" * 50,
+        f"Generated: {datetime.now():%Y-%m-%d %H:%M:%S}",
+        f"Overall result: {overall}",
+        "",
+    ] + check_lines
+
     # 3. Save it in reports/ and return the path.
-    raise NotImplementedError("T48 write_check_report: not built yet")
+    report_dir = Path(report_dir)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / f"check_report_{datetime.now():%Y%m%d_%H%M%S_%f}.txt"
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    return report_path
 
 
 # ----------------------------------------------------------------------
@@ -1103,17 +1197,59 @@ def threshold_match(stats, thresholds):
     return result
 
 
-def write_comparison_report(stats, match_result, out_dir):
+def write_comparison_report(stats, match_result, out_dir, thresholds=None):
     """Save the Landsat vs Sentinel-2 comparison report.
 
     Task:    T55 (day 11, due 23 Dec)
-    Inputs:  stats, match result and the Compare folder.
+    Inputs:  stats, match result, the folder to save in, and the thresholds used.
     Returns: Path of the report.
     """
+    thresholds = thresholds or {}
+
     # 1. Write the statistics and the thresholds side by side.
     # 2. Show PASS or FAIL for each metric and overall.
-    # 3. Save it in the Compare folder and reports/, return the path.
-    raise NotImplementedError("T55 write_comparison_report: not built yet")
+    rules = (
+        ("mean_abs_difference", "mean_abs_difference", "<="),
+        ("rmse", "rmse", "<="),
+        ("correlation", "correlation_min", ">="),
+    )
+    rows = []
+    for metric, key, symbol in rules:
+        value = stats.get(metric)
+        limit = thresholds.get(key)
+        outcome = match_result.get(metric)
+        limit_text = "not set" if limit is None else f"{symbol} {limit}"
+        if outcome is None:
+            status = "SKIPPED"
+        else:
+            status = "PASS" if outcome else "FAIL"
+        value_text = "n/a" if value is None else f"{value:.4f}"
+        rows.append(f"{metric:<22}{value_text:>10}   {limit_text:<12}{status}")
+
+    overall = "PASS" if match_result.get("overall_passed") else "FAIL"
+    lines = [
+        "LANDSAT VS SENTINEL-2 COMPARISON REPORT",
+        "=" * 55,
+        f"Generated: {datetime.now():%Y-%m-%d %H:%M:%S}",
+        f"Overall result: {overall}",
+        "",
+        f"{'Metric':<22}{'Value':>10}   {'Limit':<12}Result",
+        "-" * 55,
+    ] + rows + [
+        "",
+        f"Mean difference (Landsat - Sentinel-2): {stats.get('mean_difference', float('nan')):.4f}",
+        f"Cells compared: {stats.get('n_pixels', 0)}",
+    ]
+    skipped = match_result.get("skipped") or []
+    if skipped:
+        lines.append(f"Skipped (no limit set): {', '.join(skipped)}")
+
+    # 3. Save it in the folder and return the path.
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / f"comparison_report_{datetime.now():%Y%m%d_%H%M%S_%f}.txt"
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    return report_path
 
 
 

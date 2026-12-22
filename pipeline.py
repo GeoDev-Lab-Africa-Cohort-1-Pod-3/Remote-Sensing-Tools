@@ -40,11 +40,11 @@ TEMP_DIR = BASE_DIR / ".work"      # holds results until all checks pass; cleane
 ANALYSES = ["ndvi", "ndwi", "mndwi", "evi", "savi", "ndbi", "nbr"]
 
 # Comparison thresholds between Landsat and Sentinel-2 results.
-# None = not agreed yet. The team sets the values (see tracker).
+# Starting values (T60). Adjust after the first real comparison run.
 THRESHOLDS = {
-    "mean_abs_difference": None,   # at or below
-    "rmse": None,                  # at or below
-    "correlation_min": None,       # at or above
+    "mean_abs_difference": 0.05,   # at or below
+    "rmse": 0.10,                  # at or below
+    "correlation_min": 0.80,       # at or above
 }
 
 MAX_RERUNS = 3   # how many times a user may adjust and rerun after failed checks
@@ -372,12 +372,54 @@ def run_checks_gate(result, study_area, target_crs):
     Inputs:  one result from process_one_sensor().
     Returns: the passing result, or None if the user stops.
     """
-    # 1. Call tools.run_quality_checks and tools.write_check_report.
-    # 2. If everything passed, return the result.
-    # 3. If a check failed, show the report and call ask_adjustment().
-    # 4. Rerun process_one_sensor() with the new settings (at most MAX_RERUNS times).
-    # 5. Never allow an export while any check is failing.
-    raise NotImplementedError("T52 run_checks_gate: not built yet")
+    settings = {}
+
+    for attempt in range(MAX_RERUNS + 1):
+        # 1. Call tools.run_quality_checks and tools.write_check_report.
+        checks = tools.run_quality_checks(
+            result["work_path"], result["analysis"], study_area, target_crs
+        )
+        report = tools.write_check_report(checks, REPORT_DIR)
+
+        # 2. If everything passed, return the result.
+        if checks["overall_passed"]:
+            print(f"\nAll quality checks passed for {result['sensor']}. Report: {report}")
+            return result
+
+        # 3. If a check failed, show the report and call ask_adjustment().
+        print(f"\nQuality checks FAILED for {result['sensor']}. Report: {report}")
+        failed = [
+            f"{name}: {check['message']}"
+            for name, check in checks.items()
+            if name != "overall_passed" and not check["passed"]
+        ]
+
+        # 5. Never allow an export while any check is failing.
+        if attempt == MAX_RERUNS:
+            print(f"Reached the limit of {MAX_RERUNS} reruns. Stopping.")
+            return None
+
+        new_settings = ask_adjustment(failed)
+        if new_settings is None:
+            print("Stopped by the user.")
+            return None
+        settings.update(new_settings)
+
+        # 4. Rerun process_one_sensor() with the new settings (at most MAX_RERUNS times).
+        if "max_nodata_percent" in settings:
+            tools.MAX_NODATA_PERCENT = settings["max_nodata_percent"]
+        target_crs = settings.get("target_crs", target_crs)
+        year = settings.get("year", result["year"])
+        try:
+            result = process_one_sensor(
+                result["sensor"], year, result["analysis"],
+                study_area, target_crs, settings,
+            )
+        except ValueError as error:
+            print(f"Could not rerun: {error}")
+            return None
+
+    return None
 
 
 def ask_adjustment(failed_checks):
@@ -388,9 +430,57 @@ def ask_adjustment(failed_checks):
     Returns: settings dict for the rerun, or None to stop.
     """
     # 1. Show the failed checks in plain words.
-    # 2. Offer the adjustable settings (target CRS, nodata tolerance, a different scene or year).
-    # 3. Return the new settings, or None if the user chooses to stop.
-    raise NotImplementedError("T53 ask_adjustment: not built yet")
+    print("\n" + "=" * 50)
+    print("          QUALITY CHECKS FAILED")
+    print("=" * 50)
+    for message in failed_checks:
+        print(f"  - {message}")
+
+    # 2. Offer the adjustable settings (target CRS, nodata tolerance, a different year).
+    while True:
+        print("\nWhat would you like to change?")
+        print("1. Target CRS (for example 32631 for UTM zone 31N)")
+        print("2. Nodata limit (the highest % of bad cells allowed)")
+        print("3. Year to process")
+        print("4. Stop")
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+            text = input("Enter the EPSG code or CRS: ").strip()
+            text = f"EPSG:{text}" if text.isdigit() else text
+            try:
+                crs = tools.CRS.from_user_input(text)
+            except Exception:
+                print("That CRS was not recognised.")
+                continue
+            if not crs.is_projected:
+                print("Use a projected CRS (in metres), not degrees.")
+                continue
+            return {"target_crs": crs.to_string()}
+
+        if choice == "2":
+            try:
+                limit = float(input("Enter the new limit in percent (0 to 100): ").strip())
+            except ValueError:
+                print("Enter a number.")
+                continue
+            if not 0 <= limit <= 100:
+                print("The limit must be between 0 and 100.")
+                continue
+            return {"max_nodata_percent": limit}
+
+        if choice == "3":
+            text = input("Enter the year: ").strip()
+            if not text.isdigit():
+                print("Enter the year using numbers.")
+                continue
+            return {"year": int(text)}
+
+        # 3. Return the new settings, or None if the user chooses to stop.
+        if choice == "4":
+            return None
+
+        print("Invalid choice. Enter a number from 1 to 4.")
 
 
 def run_comparison(landsat_result, sentinel_result):
@@ -400,11 +490,90 @@ def run_comparison(landsat_result, sentinel_result):
     Inputs:  the two passing results.
     Returns: dict with stats, match_result and the report path.
     """
-    # 1. Call tools.align_rasters, tools.compare_stats and tools.threshold_match with THRESHOLDS.
-    # 2. Call tools.write_comparison_report.
-    # 3. If the match fails, show the report and use ask_adjustment() to rerun, like run_checks_gate().
+    settings = {}
+    analysis = landsat_result["analysis"]
+    limit_keys = {
+        "mean_abs_difference": "mean_abs_difference",
+        "rmse": "rmse",
+        "correlation": "correlation_min",
+    }
+
+    for attempt in range(MAX_RERUNS + 1):
+        # 1. Call tools.align_rasters, tools.compare_stats and tools.threshold_match with THRESHOLDS.
+        landsat_array, sentinel_array = tools.align_rasters(
+            landsat_result["work_path"], sentinel_result["work_path"]
+        )
+        stats = tools.compare_stats(landsat_array, sentinel_array)
+        match = tools.threshold_match(stats, THRESHOLDS)
+
+        # 2. Call tools.write_comparison_report.
+        report = tools.write_comparison_report(stats, match, REPORT_DIR, THRESHOLDS)
+
+        print("\n" + "=" * 50)
+        print("   LANDSAT VS SENTINEL-2 COMPARISON")
+        print("=" * 50)
+        print(f"Mean difference:      {stats['mean_difference']:.4f}")
+        print(f"Mean abs difference:  {stats['mean_abs_difference']:.4f}")
+        print(f"RMSE:                 {stats['rmse']:.4f}")
+        print(f"Correlation:          {stats['correlation']:.4f}")
+        print(f"Cells compared:       {stats['n_pixels']}")
+        print(f"Report: {report}")
+
+        comparison = {
+            "stats": stats,
+            "match_result": match,
+            "report_path": report,
+            "results": [landsat_result, sentinel_result],
+        }
+        if match["overall_passed"]:
+            print("\nThe comparison PASSED.")
+            return comparison
+
+        # 3. If the match fails, show the report and use ask_adjustment() to rerun.
+        if len(match["skipped"]) == len(limit_keys):
+            print("\nNo thresholds are set, so the comparison cannot pass yet.")
+            print("Set THRESHOLDS in pipeline.py using the numbers above, then run again.")
+            return None
+
+        print("\nThe comparison FAILED.")
+        failed = [
+            f"{metric}: {stats[metric]:.4f} against limit {THRESHOLDS[key]}"
+            for metric, key in limit_keys.items()
+            if match.get(metric) is False
+        ]
+        if attempt == MAX_RERUNS:
+            print(f"Reached the limit of {MAX_RERUNS} reruns. Stopping.")
+            return None
+
+        new_settings = ask_adjustment(failed)
+        if new_settings is None:
+            print("Stopped by the user.")
+            return None
+        settings.update(new_settings)
+
+        # Rerun both sensors with the new settings, and pass them through the checks again.
+        if "max_nodata_percent" in settings:
+            tools.MAX_NODATA_PERCENT = settings["max_nodata_percent"]
+        study_area = tools.load_study_area(STUDY_AREA_DIR)
+        target_crs = settings.get("target_crs", landsat_result["target_crs"])
+        year = settings.get("year", landsat_result["year"])
+        try:
+            landsat_result = process_one_sensor(
+                "landsat", year, analysis, study_area, target_crs, settings
+            )
+            sentinel_result = process_one_sensor(
+                "sentinel2", year, analysis, study_area, target_crs, settings
+            )
+        except ValueError as error:
+            print(f"Could not rerun: {error}")
+            return None
+        landsat_result = run_checks_gate(landsat_result, study_area, target_crs)
+        sentinel_result = run_checks_gate(sentinel_result, study_area, target_crs)
+        if landsat_result is None or sentinel_result is None:
+            return None
+
     # 4. Return the comparison result.
-    raise NotImplementedError("T56 run_comparison: not built yet")
+    return None
 
 
 def export_outputs(results, comparison):
@@ -414,11 +583,48 @@ def export_outputs(results, comparison):
     Inputs:  passing results and the comparison (if both sensors ran).
     Returns: list of exported paths.
     """
+    import shutil
+
+    # If run_comparison() reran the sensors, use its newer results.
+    if isinstance(comparison, dict) and comparison.get("results"):
+        results = comparison["results"]
+
     # 1. Refuse to run if any result or the comparison has not passed.
+    if not results:
+        raise ValueError("Nothing to export.")
+    for result in results:
+        if not Path(result["work_path"]).is_file():
+            raise ValueError(f"The {result['sensor']} result was not found. Run the checks first.")
+    if len(results) == 2:
+        if comparison is None or not comparison["match_result"].get("overall_passed"):
+            raise ValueError("Both sensors ran, but the comparison has not passed.")
+
     # 2. Call tools.make_output_folder and tools.save_index_raster for each result.
+    exported = []
+    for result in results:
+        array, profile = tools.read_raster(result["work_path"])
+        folder = tools.make_output_folder(
+            OUTPUT_DIR, result["analysis"], result["sensor"], result["year"]
+        )
+        exported.append(
+            tools.save_index_raster(
+                array, profile, folder,
+                result["analysis"], result["sensor"], result["year"],
+            )
+        )
+
     # 3. Copy the comparison results into the Compare folder.
+    if comparison is not None:
+        first = results[0]
+        compare_folder = OUTPUT_DIR / f"Compare {first['analysis'].upper()} {first['year']}"
+        compare_folder.mkdir(parents=True, exist_ok=True)
+        exported.append(Path(shutil.copy2(comparison["report_path"], compare_folder)))
+
     # 4. Return the paths.
-    raise NotImplementedError("T57 export_outputs: not built yet")
+    print("\nExported:")
+    for path in exported:
+        print(f"  {path}")
+    return exported
 
 
 def write_reports(run_info):
@@ -429,9 +635,22 @@ def write_reports(run_info):
     Returns: list of report paths.
     """
     # 1. Call tools.build_processing_report.
+    processing_report = Path(tools.build_processing_report(run_info, REPORT_DIR))
+    report_paths = [processing_report, processing_report.with_suffix(".txt")]
+
     # 2. Point to the check report and the comparison report.
+    comparison = run_info.get("comparison")
+    if isinstance(comparison, dict) and comparison.get("report_path"):
+        report_paths.append(Path(comparison["report_path"]))
+
     # 3. Print where the reports and the log are.
-    raise NotImplementedError("T58 write_reports: not built yet")
+    print("\nReports written:")
+    for path in report_paths:
+        print(f"  {path}")
+    print(f"Quality check reports are in: {REPORT_DIR}")
+    print(f"Run log is in: {LOG_DIR}")
+
+    return report_paths
 
 
 # ----------------------------------------------------------------------

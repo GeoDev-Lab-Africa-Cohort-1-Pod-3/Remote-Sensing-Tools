@@ -53,7 +53,7 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | Task ID | Task | File | Time (min) | Due | Assigned to | Status |
 |---|---|---|---|---|---|---|
 | T43 | `process_one_sensor()`: Steps 2 to 6 for one sensor | pipeline.py | 60 | Mon 21 Dec | Francis Otia | done |
-| T60 | Agree and set THRESHOLDS (key variable) | pipeline.py | 30 | Mon 21 Dec | Francis Otia | not-started |
+| T60 | Agree and set THRESHOLDS (key variable) | pipeline.py | 30 | Mon 21 Dec | Francis Otia | done |
 | T59 | `main()`: Run the nine steps in order | pipeline.py | 60 | Tue 22 Dec | Francis Otia | done |
 
 ## 2. Abdulkareem Balikis
