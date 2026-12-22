@@ -1,6 +1,3 @@
-# Tracker is for the team only, not part of the project
-tracker/
-
 # Python and uv environment (keep pyproject.toml and uv.lock)
 __pycache__/
 *.pyc
@@ -9,12 +6,15 @@ __pycache__/
 # Temporary work folder used by the pipeline
 .work/
 
-# Large data and generated results (the .gitkeep files keep the folders on GitHub)
-input/**/*.tif
-input/**/*.tiff
-input/**/*.jp2
-input/**/*.zip
-input/**/*.SAFE/
-output/**/*
-!output/.gitkeep
+# Input: ignore everything you copy in, keep only the .gitkeep files
+# (they keep the empty folders on GitHub)
+input/**/*
+!input/**/
+!input/**/.gitkeep
+
+# Output and reports are created by the tool: never push them
+output/
+reports/
+
+# Logs
 logs/*.log

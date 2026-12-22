@@ -599,18 +599,25 @@ def export_outputs(results, comparison):
         if comparison is None or not comparison["match_result"].get("overall_passed"):
             raise ValueError("Both sensors ran, but the comparison has not passed.")
 
-    # 2. Call tools.make_output_folder and tools.save_index_raster for each result.
+    # 2. Save the GeoTIFF, the clipped bands, and the PNG and SVG maps for each result.
+    study_area = tools.load_study_area(STUDY_AREA_DIR)
     exported = []
     for result in results:
+        sensor, analysis, year = result["sensor"], result["analysis"], result["year"]
         array, profile = tools.read_raster(result["work_path"])
-        folder = tools.make_output_folder(
-            OUTPUT_DIR, result["analysis"], result["sensor"], result["year"]
-        )
+        folder = tools.make_output_folder(OUTPUT_DIR, analysis, sensor, year)
+
         exported.append(
-            tools.save_index_raster(
-                array, profile, folder,
-                result["analysis"], result["sensor"], result["year"],
+            tools.save_index_raster(array, profile, folder, analysis, sensor, year)
+        )
+        exported.extend(
+            tools.save_index_figures(
+                array, profile, folder, analysis, sensor, year,
+                study_area=study_area, scene_name=Path(result["scene"]).name,
             )
+        )
+        exported.extend(
+            tools.save_clipped_bands(Path(result["work_path"]).parent, folder, sensor, year)
         )
 
     # 3. Copy the comparison results into the Compare folder.
@@ -625,7 +632,6 @@ def export_outputs(results, comparison):
     for path in exported:
         print(f"  {path}")
     return exported
-
 
 def write_reports(run_info):
     """Step 9: write the final reports.

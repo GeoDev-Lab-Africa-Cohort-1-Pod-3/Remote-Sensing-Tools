@@ -32,7 +32,7 @@ You give it satellite images and a study area boundary. It then works through ni
 5. **Reproject and clip**: moves the bands to a projected CRS and cuts them to the study area.
 6. **Analyse**: calculates the chosen index.
 7. **Check and compare**: runs quality checks and, if you chose both sensors, compares Landsat with Sentinel-2 against thresholds.
-8. **Export outputs**: saves GeoTIFFs, but only after every check and the comparison pass.
+8. **Export outputs**: saves the index GeoTIFF, a styled PNG and SVG map, and the clipped bands, but only after every check and the comparison pass.
 9. **Report**: writes the processing report and a log.
 
 If a check fails you are told why, you adjust a setting and the tool reruns. Nothing reaches `output/` while a check is failing. Work in progress lives in a temporary `.work/` folder that is deleted when the run ends.
@@ -91,7 +91,7 @@ From the project folder (the one that contains `pipeline.py`):
 uv sync
 ```
 
-This reads `pyproject.toml` and installs everything the tool needs (rasterio, geopandas, numpy, shapely, pandas and their dependencies). You only do this once, and again after you pull changes that add packages.
+This reads `pyproject.toml` and installs everything the tool needs (rasterio, geopandas, numpy, shapely, pandas, matplotlib and their dependencies). You only do this once, and again after you pull changes that add packages.
 
 > **Always run the tool with `uv run`.** Running `python pipeline.py` directly may fail with "No module named ..." because the packages live in uv's environment.
 
@@ -99,7 +99,7 @@ This reads `pyproject.toml` and installs everything the tool needs (rasterio, ge
 
 ```bash
 uv init
-uv add rasterio geopandas numpy shapely pandas
+uv add rasterio geopandas numpy shapely pandas matplotlib
 ```
 
 Delete the `main.py` that `uv init` creates, because `pipeline.py` is the entry point. Then commit `pyproject.toml`, `uv.lock` and `.python-version`.
@@ -250,6 +250,10 @@ All quality checks passed for landsat. Report: reports/check_report_....txt
 ...
 Exported:
   output/NDVI Landsat 2025/NDVI_landsat_2025.tif
+  output/NDVI Landsat 2025/NDVI_landsat_2025.png
+  output/NDVI Landsat 2025/NDVI_landsat_2025.svg
+  output/NDVI Landsat 2025/clipped_bands/landsat_2025_nir_clipped.tif
+  output/NDVI Landsat 2025/clipped_bands/landsat_2025_red_clipped.tif
 ```
 
 ### If a quality check fails
@@ -271,11 +275,19 @@ The tool creates these folders itself. You do not need to make them.
 
 ```
 output/
-├── NDVI Landsat 2025/          the index GeoTIFF
-│   └── NDVI_landsat_2025.tif
-├── NDVI Sentinel-2 2025/
-│   └── NDVI_sentinel2_2025.tif
-└── Compare NDVI 2025/          only when both sensors were run
+├── NDVI Landsat 2025/
+│   ├── NDVI_landsat_2025.tif          the index as a GeoTIFF
+│   ├── NDVI_landsat_2025.png          styled map with title, legend, scale bar and north arrow
+│   ├── NDVI_landsat_2025.svg          the same map as an editable vector file
+│   └── clipped_bands/                 the clipped input bands, ready to reuse
+│       ├── landsat_2025_nir_clipped.tif
+│       └── landsat_2025_red_clipped.tif
+├── NDVI Sentinel-2 2025/              same layout, when Sentinel-2 was run
+│   ├── NDVI_sentinel2_2025.tif
+│   ├── NDVI_sentinel2_2025.png
+│   ├── NDVI_sentinel2_2025.svg
+│   └── clipped_bands/
+└── Compare NDVI 2025/                 only when both sensors were run
     └── comparison_report_<date>_<time>.txt
 
 reports/
@@ -288,11 +300,18 @@ logs/
 └── run_<date>_<time>.log                    a log of the run
 ```
 
-Running the same analysis, sensor and year again overwrites the output file. A different year, sensor or analysis creates a new folder.
+Running the same analysis, sensor and year again overwrites the files in that folder. A different year, sensor or analysis creates a new folder.
 
-Open the `.tif` files in ArcGIS Pro or QGIS.
+### The files explained
 
----
+| File | Use it for |
+|---|---|
+| `.tif` index | Analysis in ArcGIS Pro or QGIS. It keeps the coordinates and the real values. |
+| `.png` map | Reports, slides and quick sharing. It is a finished map with a title, the sensor and year, a legend, a scale bar, a north arrow, your study area outline, the CRS and the scene name. |
+| `.svg` map | Editing the same map in Inkscape or Illustrator, or printing at any size without losing sharpness. |
+| `clipped_bands/*.tif` | The input bands after reprojecting and clipping to your study area. Use them for your own work, for example a different index or a colour composite. The values are as stored in the original files (see [Known limits](#10-known-limits)). |
+
+The colours on the map stretch from the 2nd to the 98th percentile of the values, so the pattern is easy to read. Cells with no data are left blank.
 
 ## 8. Quality checks and the sensor comparison
 
@@ -350,6 +369,7 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 | `Landsat and Sentinel-2 results do not overlap` | The two scenes cover different areas. Use scenes that both cover the study area. |
 | A quality check keeps failing | Read `reports/check_report_*.txt`. Common causes are clouds or scene edges (high nodata) and a wrong CRS. Try another scene, or adjust a setting from the menu. |
 | The comparison fails | Read `reports/comparison_report_*.txt`. Large gaps between the two dates, clouds, or different processing levels make the numbers worse. |
+| `No module named 'matplotlib'` | Run `uv add matplotlib` once (maintainers) or `uv sync` after pulling the change. |
 | Nothing was exported | By design. Export only happens after every check and the comparison pass. |
 
 ---
@@ -358,6 +378,7 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 
 - **Reflectance scaling is not applied.** Band values are used as stored in the files. Landsat Collection 2 values normally need a scale factor of 0.0000275 and an offset of -0.2, and Sentinel-2 Level-2A values are divided by 10000 (newer products also carry an offset). This matters most for EVI and SAVI and for comparing the two sensors.
 - One scene per sensor and year is processed (the first in alphabetical order).
+- `clipped_bands/` holds only the bands the chosen analysis uses (NDVI gives nir and red).
 - The comparison runs on one analysis and one year at a time, and needs both a Landsat and a Sentinel-2 scene for that year.
 - The year you can pick is limited to 1999 up to the current year.
 - Cloud masking is not included. Choose scenes with low cloud cover.

@@ -102,8 +102,8 @@ VALID_RANGES = {             # expected (min, max) per index
     "ndbi": (-1.0, 1.0),
     "nbr": (-1.0, 1.0),
 }
-MAX_NODATA_PERCENT = None        # to confirm, for example 20
-MAX_OUT_OF_RANGE_PERCENT = None  # to confirm, for example 1
+MAX_NODATA_PERCENT = 30        # to confirm, for example 20
+MAX_OUT_OF_RANGE_PERCENT = 1  # to confirm, for example 1
 
 # ----------------------------------------------------------------------
 # INPUTS AND SENSORS
@@ -1252,6 +1252,154 @@ def write_comparison_report(stats, match_result, out_dir, thresholds=None):
     return report_path
 
 
+INDEX_NAMES = {
+    "ndvi": "Normalized Difference Vegetation Index",
+    "ndwi": "Normalized Difference Water Index",
+    "mndwi": "Modified Normalized Difference Water Index",
+    "evi": "Enhanced Vegetation Index",
+    "savi": "Soil Adjusted Vegetation Index",
+    "ndbi": "Normalized Difference Built-up Index",
+    "nbr": "Normalized Burn Ratio",
+}
+INDEX_CMAPS = {
+    "ndvi": "RdYlGn", "evi": "RdYlGn", "savi": "RdYlGn", "nbr": "RdYlGn",
+    "ndwi": "BrBG", "mndwi": "BrBG", "ndbi": "RdBu_r",
+}
+SENSOR_LABELS = {"landsat": "Landsat 8/9", "sentinel2": "Sentinel-2"}
+
+
+def save_clipped_bands(work_dir, folder, sensor, year):
+    """Copy the clipped bands into the output folder so they can be reused.
+
+    Inputs:  work_dir (the .work folder of this run), output folder, sensor, year.
+    Returns: list of Paths.
+    """
+    import shutil
+
+    clipped_dir = Path(folder) / "clipped_bands"
+    clipped_dir.mkdir(parents=True, exist_ok=True)
+
+    saved = []
+    for source in sorted(Path(work_dir).glob("*_clipped.tif")):
+        band = source.name.replace("_clipped.tif", "")
+        target = clipped_dir / f"{sensor}_{year}_{band}_clipped.tif"
+        shutil.copy2(source, target)
+        saved.append(target)
+    return saved
+
+
+def save_index_figures(array, profile, folder, analysis, sensor, year,
+                       study_area=None, scene_name=None):
+    """Save a styled map of the index as a PNG and an SVG.
+
+    Inputs:  index array (NaN = no data), its profile, output folder, run details,
+             optional study area GeoDataFrame and scene name.
+    Returns: (png_path, svg_path).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    analysis = str(analysis).lower()
+    transform, width, height = profile["transform"], profile["width"], profile["height"]
+    left, top = transform.c, transform.f
+    right, bottom = left + width * transform.a, top + height * transform.e
+    extent = (left, right, bottom, top)
+
+    data = np.ma.masked_invalid(array)
+    valid = data.compressed()
+    if valid.size:
+        vmin, vmax = np.percentile(valid, [2, 98])
+        if vmax - vmin < 1e-6:
+            vmin, vmax = vmin - 0.01, vmax + 0.01
+    else:
+        vmin, vmax = -1, 1
+
+    green, pale = "#0F5132", "#EEF7F1"
+    fig = plt.figure(figsize=(11, 8.5), facecolor="white")
+
+    # Title banner
+    fig.patches.append(Rectangle((0, 0.89), 1, 0.11, transform=fig.transFigure,
+                                 facecolor=green, edgecolor="none"))
+    fig.text(0.04, 0.945, f"{analysis.upper()}: {INDEX_NAMES.get(analysis, analysis.upper())}",
+             color="white", fontsize=19, fontweight="bold", va="center")
+    fig.text(0.04, 0.908, f"{SENSOR_LABELS.get(sensor, sensor)}   |   {year}",
+             color="#A9DBC0", fontsize=12, va="center")
+
+    # Map
+    ax = fig.add_axes([0.08, 0.14, 0.70, 0.71])
+    ax.set_facecolor(pale)
+    image = ax.imshow(data, cmap=INDEX_CMAPS.get(analysis, "viridis"),
+                      vmin=vmin, vmax=vmax, extent=extent, interpolation="nearest")
+    if study_area is not None:
+        try:
+            study_area.to_crs(profile["crs"]).boundary.plot(ax=ax, color=green, linewidth=1.2)
+            ax.set_xlim(left, right)
+            ax.set_ylim(bottom, top)
+        except Exception:
+            pass
+    ax.set_aspect("equal")
+    ax.ticklabel_format(style="plain", useOffset=False)
+    ax.tick_params(labelsize=7, colors="#3B5646")
+    for label in ax.get_yticklabels():
+        label.set_rotation(90)
+        label.set_va("center")
+    ax.grid(color="white", linewidth=0.6, alpha=0.7)
+    for spine in ax.spines.values():
+        spine.set_edgecolor(green)
+        spine.set_linewidth(1.5)
+
+    # Scale bar (map units are metres)
+    # Right-hand panel: north arrow, legend and scale bar (all outside the map box)
+    from matplotlib.patches import FancyArrowPatch
+
+    fig.add_artist(FancyArrowPatch((0.885, 0.74), (0.885, 0.83), transform=fig.transFigure,
+                                   arrowstyle="-|>", mutation_scale=22, color=green, lw=2))
+    fig.text(0.885, 0.855, "N", ha="center", va="center", fontsize=14,
+             fontweight="bold", color=green)
+
+    fig.text(0.835, 0.69, "Legend", fontsize=11, fontweight="bold", color=green)
+    cax = fig.add_axes([0.82, 0.35, 0.025, 0.30])
+    colorbar = fig.colorbar(image, cax=cax, extend="both")
+    colorbar.set_label(f"{analysis.upper()} value", fontsize=10, color=green)
+    colorbar.ax.tick_params(labelsize=8)
+    colorbar.outline.set_edgecolor(green)
+    fig.text(0.835, 0.305, "No data is left blank", fontsize=7.5, color="#3B5646")
+
+    # Scale bar (map units are metres). Work out how wide the map really is on the page.
+    ax.apply_aspect()
+    metres_per_page = (right - left) / ax.get_position().width
+    target = (right - left) * 0.15
+    power = 10 ** np.floor(np.log10(target))
+    length = power * min((1, 2, 5, 10), key=lambda m: abs(m * power - target))
+    bar_w, bar_h, bx, by = length / metres_per_page, 0.010, 0.82, 0.19
+    fig.text(0.835 - 0.015, 0.235, "Scale", fontsize=11, fontweight="bold", color=green)
+    for i, color in enumerate(("black", "white")):
+        fig.patches.append(Rectangle((bx + i * bar_w / 2, by), bar_w / 2, bar_h,
+                                     transform=fig.transFigure, facecolor=color,
+                                     edgecolor="black", lw=0.8))
+    unit = f"{length / 1000:g} km" if length >= 1000 else f"{length:g} m"
+    fig.text(bx, by - 0.022, "0", fontsize=8, ha="center")
+    fig.text(bx + bar_w, by - 0.022, unit, fontsize=8, ha="center")
+
+    # Footer
+    crs_text = profile["crs"].to_string() if profile.get("crs") is not None else "unknown"
+    scene_text = f"Scene: {scene_name}   |   " if scene_name else ""
+    fig.add_artist(plt.Line2D([0.04, 0.96], [0.075, 0.075], color="#A9DBC0", lw=1.5))
+    fig.text(0.04, 0.05, f"{scene_text}CRS: {crs_text}", fontsize=8, color="#3B5646")
+    fig.text(0.04, 0.028,
+             f"Generated {datetime.now():%d %b %Y}",
+             fontsize=8, color="#3B5646")
+
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = f"{analysis.upper()}_{sensor}_{year}"
+    png_path, svg_path = folder / f"{stem}.png", folder / f"{stem}.svg"
+    fig.savefig(png_path, dpi=200, facecolor="white")
+    fig.savefig(svg_path, facecolor="white")
+    plt.close(fig)
+    return png_path, svg_path
 
 # ======================================================================
 # FUNCTION INDEX: every function that belongs in tools.py
