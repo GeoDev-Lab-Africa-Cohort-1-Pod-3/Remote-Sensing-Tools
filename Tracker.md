@@ -157,23 +157,30 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | T39 | `choose_sensor_mode()`: Ask which sensors to run | pipeline.py | 30 | Sat 19 Dec | Olarinre Olanike | not-started |
 | T36 | `organize_inputs()`: Step 1: scan input/ and show what was found | pipeline.py | 45 | Mon 21 Dec | Olarinre Olanike | not-started |
 
-## After the code (assigned on Wed 23 Dec)
-
-Once the code freeze is done, the whole team moves to testing and the README. Francis assigns these on Wed 23 Dec, and each person then edits their own row like above.
+## Final Tasks and Deadlines
 
 | Task ID | Task | Due | Assigned to | Status |
 |---|---|---|---|---|
-| T63 | Run the full pipeline on Landsat only for one year | Wed 23 Dec | to be assigned | not-started |
-| T64 | Run the full pipeline on Sentinel-2 only for one year | Wed 23 Dec | to be assigned | not-started |
-| T65 | Run both sensors with the comparison. Confirm the Compare folder and reports appear | Wed 23 Dec | to be assigned | not-started |
-| T66 | Force a failed check (for example a wrong CRS). Confirm the report, the adjust-and-rerun step and the export block | Wed 23 Dec | to be assigned | not-started |
-| T71 | Fix the top problems found during testing | Thu 24 Dec | to be assigned | not-started |
-| T46 | README: fill the usage section with what the tool really asks and prints | Thu 24 Dec | to be assigned | not-started |
-| T54 | README: how the quality checks work | Thu 24 Dec | to be assigned | not-started |
-| T62 | README: Landsat vs Sentinel-2 comparison and thresholds | Thu 24 Dec | to be assigned | not-started |
-| T67 | Check every docstring and comment still matches the finished code (split tools.py and pipeline.py between members) | Thu 24 Dec | to be assigned | not-started |
-| T69 | Open the NDVI, NDWI and MNDWI outputs in ArcGIS or QGIS and confirm they look right | Thu 24 Dec | to be assigned | not-started |
-| T70 | Open the EVI, SAVI, NDBI and NBR outputs in ArcGIS or QGIS and confirm they look right | Thu 24 Dec | to be assigned | not-started |
-| T72 | README: add sample output screenshots | Fri 25 Dec | to be assigned | not-started |
-| T68 | Update the proposal slides to match the finished tool (start from the v3 deck) | Fri 25 Dec | to be assigned | not-started |
-| T74 | Proofread the final README | Fri 25 Dec | to be assigned | not-started |
+| T75 | Fix blockers before testing: `threshold_match` indentation, the four `None` settings, and the script and build sections in `pyproject.toml` | Wed 23 Dec | Jeremiah Salem | not-started |
+| T63 | Run the full pipeline on Landsat only | Thu 24 Dec | Oyinloye Florence Olufemi | not-started |
+| T64 | Run the full pipeline on Sentinel-2 only | Thu 24 Dec | Yakubu Enoch | not-started |
+| T65 | Run both sensors; confirm the Compare folder and reports | Thu 24 Dec | Francis Otia | not-started |
+| T66 | Force a failed check; confirm report, rerun and export block | Thu 24 Dec | Toluwalase Odunjo | not-started |
+| T76 | README: confirm the Team section, names and roles | Thu 24 Dec | Taiwo Ade-Onojobi | not-started |
+| T71 | Fix the top problems found in testing | Fri 25 Dec | Jeremiah Salem, Francis Otia | not-started |
+| T67 | Check docstrings and comments (`tools.py`) | Fri 25 Dec | Abdulkareem Balikis | not-started |
+| T67 | Check docstrings and comments (`pipeline.py`) | Fri 25 Dec | Francis Otia | not-started |
+| T69 | Check NDVI, NDWI and MNDWI outputs in ArcGIS or QGIS | Fri 25 Dec | Francis Otia | not-started |
+| T70 | Check EVI, SAVI, NDBI and NBR outputs in ArcGIS or QGIS | Fri 25 Dec | Olarinre Olanike | not-started |
+| T46 | README: usage section | Fri 25 Dec | Daniela Sunday | not-started |
+| T62 | README: comparison and thresholds | Fri 25 Dec | Daniela Sunday | not-started |
+| T54 | README: how the quality checks work | Fri 25 Dec | Taiwo Ade-Onojobi | not-started |
+| T72 | README: sample output screenshots | Sat 26 Dec | Taiwo Ade-Onojobi | not-started |
+| T74 | Proofread the final README | Sat 26 Dec | Daniela Sunday, Taiwo Ade-Onojobi | not-started |
+| T68 | PowerPoint: update the v3 deck to match the finished tool | Sat 26 Dec | Oyinloye Florence Olufemi and Olarinre Olanike | not-started |
+
+## Key Dates
+
+- **Sat 26 Dec:** all tasks due.
+- **Sun 27 Dec:** final meeting and full presentation rehearsal.
+- **Wed 30 Dec:** defence.
