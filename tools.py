@@ -110,13 +110,13 @@ MAX_OUT_OF_RANGE_PERCENT = 1  # to confirm, for example 1
 # ----------------------------------------------------------------------
 
 def detect_sensor(image_path):
-    """Tell Landsat from Sentinel-2.
+    """Tell Landsat from Sentinel2.
 
     Task:    T10 (day 3, due 15 Dec)
-    Inputs:  image_path: a raster file or scene folder inside input/Landsat or input/Sentinel_2.
+    Inputs:  image_path: a raster file or scene folder inside input/Landsat or input/Sentinel2.
     Returns: "landsat" or "sentinel2".
     """
-    # 1. Check the parent folder name first (Landsat or Sentinel_2).
+    # 1. Check the parent folder name first (Landsat or Sentinel2).
     path = Path(image_path)
 
     for folder in path.parents:
@@ -125,7 +125,7 @@ def detect_sensor(image_path):
         if folder_name == "landsat":
             return "landsat" 
 
-        if folder_name == "sentinel_2":
+        if folder_name == "sentinel2":
             return "sentinel2"       
 
     # 2. Check the file or scene name pattern (Landsat scene IDs such as LC08/LC09, Sentinel-2 names such as S2A/S2B or tile names).
