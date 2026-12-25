@@ -212,6 +212,8 @@ def find_image_files(sensor_folder):
         return []
 
     images = []
+    seen_scenes = set()
+    
     # 1. Walk the folder (sorted, so the order is the same every time).
     for item in sorted(sensor_folder.iterdir()):
         # 3. Ignore .gitkeep and any hidden file or folder.
@@ -223,8 +225,11 @@ def find_image_files(sensor_folder):
                 images.append(item)
         # 2. ...and raster files that sit directly in the folder.
         elif item.suffix.lower() in SUPPORTED_EXTENSIONS:
-            images.append(item)
-
+            prefix = _scene_prefix(item)
+        if prefix not in seen_scenes:
+                seen_scenes.add(prefix)
+                images.append(item)
+                
     return images
 
 
