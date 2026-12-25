@@ -168,7 +168,7 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | T66 | Force a failed check; confirm report, rerun and export block | Thu 24 Dec | Toluwalase Odunjo | not-started |
 | T76 | README: confirm the Team section, names and roles | Thu 24 Dec | Taiwo Ade-Onojobi | not-started |
 | T71 | Fix the top problems found in testing | Fri 25 Dec | Jeremiah Salem, Francis Otia | not-started |
-| T67 | Check docstrings and comments (`tools.py`) | Fri 25 Dec | Abdulkareem Balikis | not-started |
+| T67 | Check docstrings and comments (`tools.py`) | Fri 25 Dec | Abdulkareem Balikis | Done |
 | T67 | Check docstrings and comments (`pipeline.py`) | Fri 25 Dec | Francis Otia | not-started |
 | T69 | Check NDVI, NDWI and MNDWI outputs in ArcGIS or QGIS | Fri 25 Dec | Francis Otia | not-started |
 | T70 | Check EVI, SAVI, NDBI and NBR outputs in ArcGIS or QGIS | Fri 25 Dec | Olarinre Olanike | not-started |
