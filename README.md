@@ -374,6 +374,12 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 
 ---
 
+## 9.1. Sample Outputs
+|<img width="2200" height="1700" alt="NDVI_landsat_2025" src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" />|<img width="2200" height="1700" alt="NDWI_landsat_2025" src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" />|
+
+
+---
+
 ## 10. Known limits
 
 - **Reflectance scaling is not applied.** Band values are used as stored in the files. Landsat Collection 2 values normally need a scale factor of 0.0000275 and an offset of -0.2, and Sentinel-2 Level-2A values are divided by 10000 (newer products also carry an offset). This matters most for EVI and SAVI and for comparing the two sensors.
