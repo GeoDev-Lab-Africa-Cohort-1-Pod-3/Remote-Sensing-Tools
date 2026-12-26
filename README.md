@@ -375,8 +375,7 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 ---
 
 ## 9.1. Sample Outputs
-|<img width="2200" height="1700" alt="NDVI_landsat_2025" src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" />|<img width="2200" height="1700" alt="NDWI_landsat_2025" src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" />|
-
+<img width="2200" height="1700" alt="NDVI_landsat_2025" src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" />|<img width="2200" height="1700" alt="NDWI_landsat_2025" src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" /> <img width="2200" height="1700" alt="MNDWI_landsat_2025" src="https://github.com/user-attachments/assets/ca7441a0-f411-413d-b220-cc94fbbb9168" />
 
 ---
 
