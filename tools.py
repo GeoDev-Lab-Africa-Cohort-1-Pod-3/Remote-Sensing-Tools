@@ -420,6 +420,10 @@ def read_raster(path, sensor=None, s2_offset=-1000):
             array = array * 0.0000275 - 0.2
         else:
             array = (array + s2_offset) / 10000
+        # Reflectance must be 0 to 1. Cells outside this range
+        # (cloud, haze, saturated or bad pixels) become NaN.
+        with np.errstate(invalid="ignore"):
+            array[(array < 0) | (array > 1)] = np.nan
 
     # 5. Return the array and the profile (CRS, transform, size).
     return array, profile
