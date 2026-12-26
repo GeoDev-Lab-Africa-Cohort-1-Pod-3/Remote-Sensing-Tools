@@ -327,6 +327,8 @@ Every result is checked before it can be exported:
 
 The result is saved in `reports/check_report_*.txt`.
 
+Cells with reflectance outside 0 to 1 are set to nodata when the bands are read, so they count toward the nodata check.
+
 ### Landsat vs Sentinel-2 comparison
 
 If you choose **both sensors**, the tool puts the two results on the same grid, measures how well they agree, and compares the numbers with `THRESHOLDS` in `pipeline.py`:
@@ -381,12 +383,12 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 
 ## 10. Known limits
 
-- **Reflectance scaling is not applied.** Band values are used as stored in the files. Landsat Collection 2 values normally need a scale factor of 0.0000275 and an offset of -0.2, and Sentinel-2 Level-2A values are divided by 10000 (newer products also carry an offset). This matters most for EVI and SAVI and for comparing the two sensors.
+- **Reflectance scaling is applied.** Landsat Collection 2 values use a scale factor of 0.0000275 and an offset of -0.2. Sentinel-2 Level-2A values are divided by 10000, with an offset of -1000 for processing baseline 04.00 or later and 0 for older products. Cells with reflectance outside 0 to 1 are set to nodata before the index is calculated.
 - One scene per sensor and year is processed (the first in alphabetical order).
 - `clipped_bands/` holds only the bands the chosen analysis uses (NDVI gives nir and red).
 - The comparison runs on one analysis and one year at a time, and needs both a Landsat and a Sentinel-2 scene for that year.
 - The year you can pick is limited to 1999 up to the current year.
-- Cloud masking is not included. Choose scenes with low cloud cover.
+- Cloud masking is not included. Removing cells with invalid reflectance catches some cloud and haze but not all, so choose scenes with low cloud cover.
 
 ---
 
