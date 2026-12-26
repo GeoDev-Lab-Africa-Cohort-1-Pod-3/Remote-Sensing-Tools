@@ -11,7 +11,6 @@ pipeline.py calls these functions. The full list is at the bottom of this file.
 from pathlib import Path 
 import shutil
 import re
-from turtle import left
 
 import geopandas as gpd
 import numpy as np
@@ -97,12 +96,12 @@ VALID_RANGES = {             # expected (min, max) per index
     "ndvi": (-1.0, 1.0),
     "ndwi": (-1.0, 1.0),
     "mndwi": (-1.0, 1.0),
-    "evi": None,             # to confirm
-    "savi": None,            # to confirm
+    "evi": (-1.0, 1.0),
+    "savi": (-1.5, 1.5),
     "ndbi": (-1.0, 1.0),
     "nbr": (-1.0, 1.0),
 }
-MAX_NODATA_PERCENT = 30        # to confirm, for example 20
+MAX_NODATA_PERCENT = 20        # to confirm, for example 20
 MAX_OUT_OF_RANGE_PERCENT = 1  # to confirm, for example 1
 
 # ----------------------------------------------------------------------
@@ -110,31 +109,31 @@ MAX_OUT_OF_RANGE_PERCENT = 1  # to confirm, for example 1
 # ----------------------------------------------------------------------
 
 def detect_sensor(image_path):
-    """Tell Landsat from Sentinel2.
+    """Tell Landsat from Sentinel-2.
 
     Task:    T10 (day 3, due 15 Dec)
-    Inputs:  image_path: a raster file or scene folder inside input/Landsat or input/Sentinel2.
+    Inputs:  image_path: a raster file or scene folder inside input/landsat or input/sentinel_2.
     Returns: "landsat" or "sentinel2".
     """
-    # 1. Check the parent folder name first (Landsat or Sentinel2).
     path = Path(image_path)
 
+    # 1. Check the parent folder name first (landsat or sentinel_2).
     for folder in path.parents:
         folder_name = folder.name.lower()
 
         if folder_name == "landsat":
-            return "landsat" 
+            return "landsat"
 
-        if folder_name == "sentinel2":
-            return "sentinel2"       
+        if folder_name == "sentinel_2":
+            return "sentinel2"
 
-    # 2. Check the file or scene name pattern (Landsat scene IDs such as LC08/LC09, Sentinel-2 names such as S2A/S2B or tile names).
+    # 2. Check the file or scene name pattern.
     filename = path.name.upper()
     if "LC08" in filename or "LC09" in filename:
         return "landsat"
 
     if "S2A" in filename or "S2B" in filename:
-        return "sentinel2"     
+        return "sentinel2"
 
     # 3. If still unclear, look at the metadata file next to the image.
     for metadata_file in path.parent.glob("*MTL.txt"):
@@ -147,7 +146,8 @@ def detect_sensor(image_path):
         metadata = metadata_file.read_text().upper()
 
         if "SENTINEL-2A" in metadata or "SENTINEL-2B" in metadata:
-            return "sentinel2"        
+            return "sentinel2"
+
     # 4. Raise a clear error if the sensor cannot be identified.
     raise ValueError("Unable to identify satellite sensor from image path or metadata")
    
@@ -213,7 +213,7 @@ def find_image_files(sensor_folder):
 
     images = []
     seen_scenes = set()
-    
+
     # 1. Walk the folder (sorted, so the order is the same every time).
     for item in sorted(sensor_folder.iterdir()):
         # 3. Ignore .gitkeep and any hidden file or folder.
@@ -223,13 +223,13 @@ def find_image_files(sensor_folder):
         if item.is_dir():
             if _has_raster_files(item):
                 images.append(item)
-        # 2. ...and raster files that sit directly in the folder.
+        # 2. ...and one raster per scene for files that sit directly in the folder.
         elif item.suffix.lower() in SUPPORTED_EXTENSIONS:
             prefix = _scene_prefix(item)
-        if prefix not in seen_scenes:
+            if prefix not in seen_scenes:
                 seen_scenes.add(prefix)
                 images.append(item)
-                
+
     return images
 
 
@@ -388,23 +388,40 @@ def _resolution(path):
 # RASTER READ AND WRITE
 # ----------------------------------------------------------------------
 
-def read_raster(path):
+def read_raster(path, sensor=None, s2_offset=-1000):
     """Read a raster band into an array.
 
     Task:    T16 (day 4, due 16 Dec)
     Inputs:  path: a GeoTIFF or JP2 file.
+             sensor: "landsat" or "sentinel2" for raw band files, which are
+             converted to surface reflectance. None means no scaling.
+             s2_offset: Sentinel-2 only. -1000 for processing baseline 04.00
+             or later, 0 for older products.
     Returns: (array as float32 with NaN for nodata, profile dict).
     """
+    if sensor not in (None, "landsat", "sentinel2"):
+        raise ValueError(f"Unsupported sensor: {sensor}")
+
     # 1. Open the file with Rasterio.
     # 2. Read band 1 as float32.
-    # 3. Replace the nodata value with NaN.
-    # 4. Return the array and the profile (CRS, transform, size).
     with rasterio.open(path) as src:
         array = src.read(1).astype("float32")
         profile = src.profile
         nodata = src.nodata
+
+    # 3. Replace the nodata value with NaN (before scaling).
     if nodata is not None:
         array[array == nodata] = np.nan
+
+    # 4. Convert raw band values to surface reflectance.
+    if sensor is not None:
+        array[array == 0] = np.nan  # 0 is the fill value for both sensors
+        if sensor == "landsat":
+            array = array * 0.0000275 - 0.2
+        else:
+            array = (array + s2_offset) / 10000
+
+    # 5. Return the array and the profile (CRS, transform, size).
     return array, profile
 
 
@@ -944,30 +961,30 @@ def check_crs_and_extent(raster_path, study_area, target_crs):
     return {"passed": True,
             "message": "CRS matches and the extent covers the study area."}
 
-def check_nodata_and_nan(array):
+def check_nodata_and_nan(array, inside=None):
     """Check the share of nodata, NaN and inf cells.
 
     Task:    T41 (day 8, due 20 Dec)
-    Inputs:  result array.
+    Inputs:  result array, and an optional boolean mask that is True inside
+             the study area.
     Returns: dict with passed, percent_bad and a message.
     """
-    # 1. Count NaN, inf and nodata cells.
-    # 2. Compute the percentage of all cells.
-    # 3. Pass if it is below MAX_NODATA_PERCENT.   
-
     array = np.asarray(array, dtype="float64")
+    if inside is not None:
+        array = array[inside]
+
     total = array.size
     if total == 0:
-        return {"passed": False, "percent_bad": 100.0, "message": "Array is empty."}
-    
+        return {"passed": False, "percent_bad": 100.0, "message": "No cells to check."}
+
     # 1. Count NaN, inf and nodata cells.
     n_nan = int(np.isnan(array).sum())
     n_inf = int(np.isinf(array).sum())
     n_nodata = int((array == NODATA_VALUE).sum())
-    
-    # 2. Compute the percentage of all cells.
+
+    # 2. Compute the percentage of cells inside the study area.
     percent_bad = 100.0 * (n_nan + n_inf + n_nodata) / total
-    
+
     # 3. Pass if it is below MAX_NODATA_PERCENT.
     passed = percent_bad < MAX_NODATA_PERCENT
     return {
@@ -1024,22 +1041,24 @@ def run_quality_checks(raster_path, index_name, study_area, target_crs):
     Inputs:  result raster path, index name, study area, target CRS.
     Returns: dict: overall_passed plus the result of every check.
     """
-    # 1. Read the raster with read_raster().
-    # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
-    # 3. Collect the results in one dict.
-    # 4. overall_passed is True only if every check passed.
-    
-    # 1. Read the raster with read_raster().
-    array, _profile = read_raster(raster_path)
-    
-    # 2. Call check_crs_and_extent, check_nodata_and_nan and check_value_range.
-    # 3. Collect the results in one dict.
+    from rasterio.features import geometry_mask
+
+    # 1. Read the raster and mark the cells inside the study area.
+    array, profile = read_raster(raster_path)
+    inside = geometry_mask(
+        study_area.to_crs(profile["crs"]).geometry,
+        out_shape=array.shape,
+        transform=profile["transform"],
+        invert=True,
+    )
+
+    # 2. and 3. Run the checks and collect the results.
     results = {
         "crs_and_extent": check_crs_and_extent(raster_path, study_area, target_crs),
-        "nodata_and_nan": check_nodata_and_nan(array),
+        "nodata_and_nan": check_nodata_and_nan(array, inside),
         "value_range": check_value_range(array, index_name),
     }
-    
+
     # 4. overall_passed is True only if every check passed.
     results["overall_passed"] = all(r["passed"] for r in results.values())
     return results
@@ -1176,9 +1195,7 @@ def threshold_match(stats, thresholds):
     """
     result = {}
     skipped = []
-   
-    # 1. Check mean_abs_difference and rmse are at or below their limits.
-    # 2. Check correlation is at or above correlation_min.
+
     # 1. and 2. (metric name, threshold name, comparison)
     rules = (
         ("mean_abs_difference", "mean_abs_difference", lambda v, lim: v <= lim),
@@ -1188,12 +1205,12 @@ def threshold_match(stats, thresholds):
     for metric, key, passes in rules:
         limit = thresholds.get(key)
 
-    # 3. Skip any threshold that is still None and say so.
-    if limit is None:
-        result[metric] = None
-        skipped.append(metric)
-    else:
-        result[metric] = bool(passes(stats[metric], limit))  # NaN fails
+        # 3. Skip any threshold that is still None and say so.
+        if limit is None:
+            result[metric] = None
+            skipped.append(metric)
+        else:
+            result[metric] = bool(passes(stats[metric], limit))  # NaN fails
 
     # 4. overall_passed is True only if every checked metric passed.
     checked = [result[m] for m, _, _ in rules if result[m] is not None]

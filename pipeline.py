@@ -311,6 +311,8 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
     Inputs:  sensor, year, analysis, study area, CRS and any settings from ask_adjustment().
     Returns: result dict with the work file path and run details.
     """
+    import re
+
     settings = settings or {}
     target_crs = settings.get("target_crs", target_crs)
     sensor_dir = {"landsat": LANDSAT_DIR, "sentinel2": SENTINEL_DIR}[sensor]
@@ -334,6 +336,10 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
             f"{scene.name} is missing bands for {analysis.upper()}: {', '.join(missing)}."
         )
 
+    # Sentinel-2 products older than baseline 04.00 have no offset.
+    baseline = re.search(r"_N(\d{4})_", scene.name)
+    s2_offset = 0 if baseline and int(baseline.group(1)) < 400 else -1000
+
     # 3. Reproject and clip each band into the work folder, then read it.
     work_dir = TEMP_DIR / f"{analysis}_{sensor}_{year}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -347,7 +353,9 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
         clipped = tools.clip_raster(
             reprojected, work_dir / f"{band}_clipped.tif", study_area
         )
-        bands[band], profile = tools.read_raster(clipped)
+        bands[band], profile = tools.read_raster(
+            clipped, sensor=sensor, s2_offset=s2_offset
+        )
 
     # 4. Run the index.
     index_array = tools.run_index(analysis, bands)
