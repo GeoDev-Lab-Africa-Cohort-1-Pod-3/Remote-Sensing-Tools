@@ -175,7 +175,7 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 | T46 | README: usage section | Fri 25 Dec | Daniela Sunday | not-started |
 | T62 | README: comparison and thresholds | Fri 25 Dec | Daniela Sunday | not-started |
 | T54 | README: how the quality checks work | Fri 25 Dec | Taiwo Ade-Onojobi | not-started |
-| T72 | README: sample output screenshots | Sat 26 Dec | Taiwo Ade-Onojobi | not-started |
+| T72 | README: sample output screenshots | Sat 26 Dec | Taiwo Ade-Onojobi | Done |
 | T74 | Proofread the final README | Sat 26 Dec | Daniela Sunday, Taiwo Ade-Onojobi | not-started |
 | T68 | PowerPoint: update the v3 deck to match the finished tool | Sat 26 Dec | Oyinloye Florence Olufemi and Olarinre Olanike | not-started |
 
