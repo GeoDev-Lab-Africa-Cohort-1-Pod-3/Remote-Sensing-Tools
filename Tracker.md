@@ -161,7 +161,7 @@ Deadlines are end of day (WAT). Do your tasks in date order. Some functions need
 
 | Task ID | Task | Due | Assigned to | Status |
 |---|---|---|---|---|
-| T75 | Fix blockers before testing: `threshold_match` indentation, the four `None` settings, and the script and build sections in `pyproject.toml` | Wed 23 Dec | Jeremiah Salem | not-started |
+| T75 | Fix blockers before testing: `threshold_match` indentation, the four `None` settings, and the script and build sections in `pyproject.toml` | Wed 23 Dec | Jeremiah Salem | done |
 | T63 | Run the full pipeline on Landsat only | Thu 24 Dec | Oyinloye Florence Olufemi | done |
 | T64 | Run the full pipeline on Sentinel-2 only | Thu 24 Dec | Yakubu Enoch | not-started |
 | T65 | Run both sensors; confirm the Compare folder and reports | Thu 24 Dec | Francis Otia | not-started |
