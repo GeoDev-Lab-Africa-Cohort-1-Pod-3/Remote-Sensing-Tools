@@ -408,15 +408,15 @@ Remote-Sensing-Tools/
 
 GeoDev Lab Africa, Cohort 1, Pod 3.
 
-- Francis Otia (Project manager)
-- Abdulkareem Balikis
-- Jeremiah Salem
-- Daniela Sunday
-- Oyinloye Florence Olufemi
-- Yakubu Enoch
-- Oloruntoba Christopher Eyitayo
-- Toluwalase Odunjo
-- Ganiyu Kowiy
-- Taiwo Ade-Onojobi
-- Onyekere Olachi Precious
-- Olarinre Olanike
+- Francis Otia: Project Manager, GeoDev Lab Africa Cohort 1 Pod 3
+- Abdulkareem Balikis: Member, Pod 3
+- Jeremiah Salem: Member, Pod 3
+- Daniela Sunday: Member, Pod 3
+- Oyinloye Florence Olufemi: Member, Pod 3
+- Yakubu Enoch: Member, Pod 3
+- Oloruntoba Christopher Eyitayo: Member, Pod 3
+- Toluwalase Odunjo: Member, Pod 3
+- Ganiyu Kowiy: Member, Pod 3
+- Taiwo Ade-Onojobi: Member, Pod 3
+- Onyekere Olachi Precious: Member, Pod 3
+- Olarinre Olanike: Member, Pod 3
