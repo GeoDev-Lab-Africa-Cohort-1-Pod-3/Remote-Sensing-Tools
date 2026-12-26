@@ -406,7 +406,7 @@ Remote-Sensing-Tools/
 
 ## 12. Team
 
-GeoDev Lab Africa, Cohort 1, Pod 3.
+GeoDev Lab Africa, Cohort 1, Pod 3 (12 members).
 
 - **Francis Otia**: _Project Manager, GeoDev Lab Africa Cohort 1 Pod 3_
 - **Abdulkareem Balikis**: _Member, Pod 3_
