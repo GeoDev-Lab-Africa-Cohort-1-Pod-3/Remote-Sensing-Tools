@@ -15,6 +15,7 @@ GeoDev Lab Africa Cohort 1 Pod 3 first team project titled Automated Remote Sens
 7. [What you get](#7-what-you-get)
 8. [Quality checks and the sensor comparison](#8-quality-checks-and-the-sensor-comparison)
 9. [Troubleshooting](#9-troubleshooting)
+   - [Sample outputs](#91-sample-outputs)
 10. [Known limits](#10-known-limits)
 11. [Project structure](#11-project-structure)
 12. [Team](#12-team)
@@ -29,7 +30,7 @@ You give it satellite images and a study area boundary. It then works through ni
 2. **Detect sensor**: tells Landsat from Sentinel-2.
 3. **Select analysis**: you pick the year, the index and the sensor from a terminal menu.
 4. **Verify bands**: checks that the bands the index needs are present.
-5. **Reproject and clip**: moves the bands to a projected CRS and cuts them to the study area.
+5. **Prepare the bands**: removes clouds, reprojects and clips to the study area, and mosaics several scenes if one is not enough.
 6. **Analyse**: calculates the chosen index.
 7. **Check and compare**: runs quality checks and, if you chose both sensors, compares Landsat with Sentinel-2 against thresholds.
 8. **Export outputs**: saves the index GeoTIFF, a styled PNG and SVG map, and the clipped bands, but only after every check and the comparison pass.
@@ -156,7 +157,34 @@ input/sentinel_2/
 - **Keep the original file and folder names.** The tool reads the acquisition date from the name (Landsat: `_YYYYMMDD_`, Sentinel-2: `_YYYYMMDDTHHMMSS`) and finds each band by its code in the file name.
 - Supported image formats: `.tif`, `.tiff`, `.jp2`.
 - For the **comparison**, use a Landsat scene and a Sentinel-2 scene of the **same area and the same year**, with dates as close together as possible, and low cloud cover.
-- If you have several scenes from the same year in one folder, the tool uses the first one (alphabetical order). Keep only the scene you want for that year.
+- You can add several scenes from the same year (see [combining scenes](#combining-scenes)).
+
+### Cloud mask files
+
+Add these next to the bands of every scene. Without them, the tool warns you and clouds are **not** removed.
+
+| Sensor | File needed | Where to find it |
+|---|---|---|
+| Sentinel-2 | `..._SCL_20m.jp2` | `GRANULE/.../IMG_DATA/R20m/` |
+| Landsat | `..._QA_PIXEL.TIF` | In the downloaded scene folder |
+
+### Combining scenes
+
+The tool removes clouds and shadows, then starts with the scene that has the most clear pixels. If that scene is not enough, others from the **same year** fill the gaps, closest date first. Added scenes are adjusted to match where they overlap. At least 90% of the study area must be covered.
+
+### Windows long paths
+
+Windows may not open paths longer than 260 characters, which `.SAFE` folders can exceed. Use one folder per scene, named like the `.SAFE` folder without `.SAFE`, and copy the needed files straight into it:
+
+```text
+input/sentinel_2/
+└── S2A_MSIL2A_20251104T095211_N0511_R079_T32PLQ_20251104T131512/
+    ├── T32PLQ_20251104T095211_B04_10m.jp2
+    ├── T32PLQ_20251104T095211_B08_10m.jp2
+    └── T32PLQ_20251104T095211_SCL_20m.jp2
+```
+
+MNDWI, NDBI and NBR use 10 m and 20 m Sentinel-2 bands. The 20 m bands are resampled to 10 m with bilinear interpolation, which adds no real detail.
 
 ### Bands each index needs
 
@@ -207,7 +235,7 @@ MAX_OUT_OF_RANGE_PERCENT = 1
 
 | Setting | What it does | Current value |
 |---|---|---|
-| `THRESHOLDS` | The limits for the Landsat vs Sentinel-2 comparison (see [section 8](#8-quality-checks-and-the-sensor-comparison)). | `0.05`, `0.10`, `0.80` |
+| `THRESHOLDS` | The limits for the Landsat vs Sentinel-2 comparison (see [section 8](#8-quality-checks-and-the-sensor-comparison)). | `0.10`, `0.10`, `0.80` |
 | `MAX_RERUNS` | How many times you can adjust and rerun after a failed check. | `3` |
 | `ANALYSES` | The indices shown in the menu. Names must match the ones in `tools.py`. | all seven |
 
@@ -267,6 +295,8 @@ The tool prints the failed checks and a menu:
 
 After your change it reruns the sensor and checks again. You can do this up to `MAX_RERUNS` times. Nothing is exported until everything passes.
 
+If both sensors are selected and you change the year, both are processed for the new year.
+
 ---
 
 ## 7. What you get
@@ -309,7 +339,7 @@ Running the same analysis, sensor and year again overwrites the files in that fo
 | `.tif` index | Analysis in ArcGIS Pro or QGIS. It keeps the coordinates and the real values. |
 | `.png` map | Reports, slides and quick sharing. It is a finished map with a title, the sensor and year, a legend, a scale bar, a north arrow, your study area outline, the CRS and the scene name. |
 | `.svg` map | Editing the same map in Inkscape or Illustrator, or printing at any size without losing sharpness. |
-| `clipped_bands/*.tif` | The input bands after reprojecting and clipping to your study area. Use them for your own work, for example a different index or a colour composite. The values are as stored in the original files (see [Known limits](#10-known-limits)). |
+| `clipped_bands/*.tif` | The input bands after reprojecting and clipping to your study area. Use them for your own work, for example a different index or a colour composite. The values are raw (not reflectance) and may be adjusted where scenes were combined (see [Known limits](#10-known-limits)). |
 
 The colours on the map stretch from the 2nd to the 98th percentile of the values, so the pattern is easy to read. Cells with no data are left blank.
 
@@ -343,7 +373,7 @@ The current limits are starting values. After a real run, read the numbers in th
 
 ```python
 THRESHOLDS = {
-    "mean_abs_difference": 0.05,   # at or below
+    "mean_abs_difference": 0.10,   # at or below
     "rmse": 0.10,                  # at or below
     "correlation_min": 0.80,       # at or above
 }
@@ -372,23 +402,40 @@ If a threshold is left as `None`, that number is skipped. If all three are `None
 | A quality check keeps failing | Read `reports/check_report_*.txt`. Common causes are clouds or scene edges (high nodata) and a wrong CRS. Try another scene, or adjust a setting from the menu. |
 | The comparison fails | Read `reports/comparison_report_*.txt`. Large gaps between the two dates, clouds, or different processing levels make the numbers worse. |
 | `No module named 'matplotlib'` | Run `uv add matplotlib` once (maintainers) or `uv sync` after pulling the change. |
+| `WARNING: no SCL file` or `no QA_PIXEL file` | Add the cloud mask file to that scene (section 4). |
+| `Clear ... pixels cover only ...%` | Add clearer scenes from the same year. |
+| `could not be matched; check for seams` | The scenes barely overlap. Check the map for visible joins. |
+| Sentinel-2 files are not detected on Windows | The paths may be too long. See section 4. |
 | Nothing was exported | By design. Export only happens after every check and the comparison pass. |
 
 ---
 
 ## 9.1. Sample Outputs
-<img width="2200" height="1700" alt="NDVI_landsat_2025" src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" />|<img width="2200" height="1700" alt="NDWI_landsat_2025" src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" /> <img width="2200" height="1700" alt="MNDWI_landsat_2025" src="https://github.com/user-attachments/assets/ca7441a0-f411-413d-b220-cc94fbbb9168" />
+
+**NDVI, Landsat**
+
+<img width="2200" height="1700" alt="NDVI_landsat_2025" src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" />
+
+**NDWI, Landsat**
+
+<img width="2200" height="1700" alt="NDWI_landsat_2025" src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" />
+
+**MNDWI, Landsat**
+
+<img width="2200" height="1700" alt="MNDWI_landsat_2025" src="https://github.com/user-attachments/assets/ca7441a0-f411-413d-b220-cc94fbbb9168" />
 
 ---
 
 ## 10. Known limits
 
-- **Reflectance scaling is applied.** Landsat Collection 2 values use a scale factor of 0.0000275 and an offset of -0.2. Sentinel-2 Level-2A values are divided by 10000, with an offset of -1000 for processing baseline 04.00 or later and 0 for older products. Cells with reflectance outside 0 to 1 are set to nodata before the index is calculated.
-- One scene per sensor and year is processed (the first in alphabetical order).
-- `clipped_bands/` holds only the bands the chosen analysis uses (NDVI gives nir and red).
-- The comparison runs on one analysis and one year at a time, and needs both a Landsat and a Sentinel-2 scene for that year.
+- **Reflectance scaling is applied.** Landsat uses a scale of 0.0000275 and an offset of -0.2. Sentinel-2 is divided by 10000, with an offset of -1000 for processing baseline 04.00 or later. Values outside 0 to 1 become nodata.
+- **Cloud masking is not perfect.** Thin haze and cloud edges can remain.
+- **Mosaics can show seams.** Scenes from different dates may differ because vegetation and weather changed.
+- Reports and map footers name only the first scene used. The terminal lists all of them.
+- Large study areas at 10 m can be slow and need a lot of memory.
+- `clipped_bands/` holds only the bands the chosen analysis uses.
+- The comparison runs on one analysis and one year at a time, and needs both sensors.
 - The year you can pick is limited to 1999 up to the current year.
-- Cloud masking is not included. Removing cells with invalid reflectance catches some cloud and haze but not all, so choose scenes with low cloud cover.
 
 ---
 
@@ -415,15 +462,17 @@ Remote-Sensing-Tools/
 
 GeoDev Lab Africa, Cohort 1, Pod 3 (12 members).
 
-- **Francis Otia**: _Project Manager, GeoDev Lab Africa Cohort 1 Pod 3_
-- **Abdulkareem Balikis**: _Member, Pod 3_
-- **Jeremiah Salem**: _Member, Pod 3_
-- **Daniela Sunday**: _Member, Pod 3_
-- **Oyinloye Florence Olufemi**: _Member, Pod 3_
-- **Yakubu Enoch**: _Member, Pod 3_
-- **Oloruntoba Christopher Eyitayo**: _Member, Pod 3_
-- **Toluwalase Odunjo**: _Member, Pod 3_
-- **Ganiyu Kowiy**: _Member, Pod 3_
-- **Taiwo Ade-Onojobi**: _Member, Pod 3_
-- **Onyekere Olachi Precious**: _Member, Pod 3_
-- **Olarinre Olanike**: _Member, Pod 3_
+| Name | Title | LinkedIn | GitHub |
+|---|---|---|---|
+| Francis Otia | Project Manager, GeoDev Lab Africa Cohort 1 Pod 3 | [LinkedIn](https://www.linkedin.com/in/francis-otia-8652bb181/) | [GitHub](https://github.com/FrancisOtia/) |
+| Oyinloye Florence Olufemi | Senior Geo-Developer, Pod 3 | [LinkedIn](https://www.linkedin.com/in/florence-oyinloye-6018a534b) | [GitHub](https://github.com/Florence-Femi) |
+| Daniela Sunday | Senior Geo-Developer, Pod 3 | [LinkedIn](https://bit.ly/4AndYAn) | [GitHub](https://github.com/sundaydaniela04-alt) |
+| Taiwo Ade-Onojobi | GIS Specialist/Team's Graphics Designer, Pod 3 | [LinkedIn](https://www.linkedin.com/in/taiwoade-onojobi) | [GitHub](https://github.com/tadeonojobi-bit/Forest-Fire-Risk-Environmental-Monitoring-System-for-Yankari-Game-Reserve-Bauchi-State-Nigeria.git) |
+| Jeremiah Salem | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/salem-jeremiah) | [GitHub](https://github.com/JeremiahSalem) |
+| Yakubu Enoch | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/climateguide-ai-57587a40b) | [GitHub](https://github.com/enoch-20) |
+| Abdulkareem Balikis | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/abdulkareem-balikis-373627396) | [GitHub](https://github.com/Bal-kis) |
+| Toluwalase Odunjo | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/toluwalase-odunjo-639a3637a) | [GitHub](https://github.com/T-Odunjo/geodev-lab-project) |
+| Olarinre Olanike | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/olarinre-olanike-4a2777288/) | [GitHub](https://github.com/Abosedaynike1) |
+| Ganiyu Kowiy | Member, Pod 3 | [LinkedIn](https://linkedin.com/in/kowiy-ganiyu-568a52296) | [GitHub](https://github.com/ganiyu-kowiy/) |
+| Onyekere Olachi Precious | Member, Pod 3 | [LinkedIn](https://www.linkedin.com/in/olachiprecious042) | [GitHub](https://github.com/onyekereolachi1-a11y) |
+| Oloruntoba Christopher Eyitayo | Member, Pod 3 | [LinkedIn](https://www.linkedin.com/in/oloruntoba-christopher-eyitayo-08685016a) | [GitHub](https://github.com/christopheroloruntoba/geodev.lab-project) |
