@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Sensing Tools | GeoDev Lab Africa Pod 3</title>
+<meta name="description" content="A Python tool that prepares and analyses Landsat and Sentinel-2 imagery.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="progress"></div>
+<header class="cover">
+<h1>Remote Sensing Tools</h1>
+<p>Turning Landsat and Sentinel-2 imagery into checked, map-ready results with one Python command.</p>
+<p class="by">GeoDev Lab Africa, Cohort 1, Pod 3</p>
+</header>
+<nav aria-label="Sections"><a href="#overview">Overview</a><a href="#remote-sensing">Remote sensing</a><a href="#indices">Indices</a><a href="#data">Data sources</a><a href="#tool">The tool</a><a href="#outputs">Outputs</a><a href="#team">Team</a></nav>
+<main>
+<section id="overview" class="story">
+<h2>Overview</h2>
+<p class="lead">Processing satellite images by hand means repeating the same work for every scene and every year. It is slow and easy to get wrong.</p>
+<p>Our tool automates that work: reprojection, clipping, cloud removal, spectral indices, quality checks, sensor comparison and reporting. Nothing is exported until it passes its checks.</p>
+<ol class="flow"><li><b>Organize inputs</b><span>Scans the input folders and finds your years.</span></li><li><b>Detect sensor</b><span>Tells Landsat from Sentinel-2.</span></li><li><b>Select analysis</b><span>You pick the year, index and sensor.</span></li><li><b>Verify bands</b><span>Checks the needed bands exist.</span></li><li><b>Prepare bands</b><span>Removes clouds, reprojects, clips and mosaics.</span></li><li><b>Analyse</b><span>Calculates the chosen index.</span></li><li><b>Check and compare</b><span>Runs quality checks and compares sensors.</span></li><li><b>Export outputs</b><span>Only after every check passes.</span></li><li><b>Report</b><span>Writes reports and a log.</span></li></ol>
+</section>
+<section id="remote-sensing" class="band dark">
+<div class="story">
+<h2>What is remote sensing?</h2>
+<p class="lead">Remote sensing is observing the Earth from a distance, usually from satellites or aircraft.</p>
+<p>Sensors record sunlight reflected by the surface in several wavelength bands, including some our eyes cannot see. Water, soil, buildings and plants each reflect these differently, so we can tell them apart and track change over time.</p>
+<div class="spectrum" role="img" aria-label="Bands used: blue, green, red, near infrared, shortwave infrared 1 and 2"><span>Blue</span><span>Green</span><span>Red</span><span>NIR</span><span>SWIR1</span><span>SWIR2</span></div>
+</div>
+</section>
+<section id="indices">
+<div class="story"><h2>Remote sensing indices</h2><p>An index combines bands into one number per pixel, making a feature easier to see. The tool calculates seven. Scroll through them.</p></div>
+<div class="sidecar">
+<div class="stage" aria-hidden="true"><strong id="stage-name">NDVI</strong><span id="stage-formula">(NIR − Red) / (NIR + Red)</span><div id="stage-bands" class="bands"></div></div>
+<div><article class="step" data-n="NDVI" data-f="(NIR − Red) / (NIR + Red)"><h3 class="index-name">NDVI: Normalized Difference Vegetation Index</h3><p class="mobile-formula">(NIR − Red) / (NIR + Red)</p><h4>What is NDVI?</h4><p>A measure of how green and vigorous vegetation is, on a scale from −1 to 1.</p><h4>How is NDVI calculated?</h4><p>Subtract red reflectance from near-infrared (NIR), then divide by their sum.</p><h4>How does NDVI work for crops?</h4><p>Healthy leaves absorb red light for photosynthesis and reflect much NIR. Stressed crops reflect more red and less NIR, so their score falls.</p><h4>Tips to interpret NDVI values</h4><p>Below 0 is often water; 0 to 0.2 bare or built land; 0.2 to 0.5 sparse or stressed plants; above 0.5 dense vegetation. These are rough guides.</p><h4>What is the role of NDVI?</h4><p>It gives a quick, comparable view of plant condition across places and dates.</p><h4>NDVI practical applications</h4><p>Crop monitoring, drought assessment, deforestation mapping and tracking seasonal change.</p></article>
+<article class="step" data-n="NDWI" data-f="(Green − NIR) / (Green + NIR)"><h3 class="index-name">NDWI: Normalized Difference Water Index</h3><p class="mobile-formula">(Green − NIR) / (Green + NIR)</p><h4>What is NDWI?</h4><p>An index that highlights open water. This is the McFeeters version.</p><h4>How is NDWI calculated?</h4><p>Subtract NIR from green reflectance, then divide by their sum.</p><h4>How does NDWI work for crops?</h4><p>It helps locate ponds, reservoirs and flooded fields. It does not directly measure moisture inside crop leaves.</p><h4>Tips to interpret NDWI values</h4><p>Values above 0 usually suggest water; values below 0 usually mean land or vegetation. Check the threshold for each scene.</p><h4>What is the role of NDWI?</h4><p>It separates water from surrounding land so its extent can be measured.</p><h4>NDWI practical applications</h4><p>Flood mapping, reservoir monitoring, finding irrigation water and shoreline change.</p></article>
+<article class="step" data-n="MNDWI" data-f="(Green − SWIR1) / (Green + SWIR1)"><h3 class="index-name">MNDWI: Modified Normalized Difference Water Index</h3><p class="mobile-formula">(Green − SWIR1) / (Green + SWIR1)</p><h4>What is MNDWI?</h4><p>A version of NDWI that uses shortwave infrared to detect water more clearly.</p><h4>How is MNDWI calculated?</h4><p>Subtract SWIR1 from green reflectance, then divide by their sum.</p><h4>How does MNDWI work for crops?</h4><p>It can show waterlogged or flooded farmland. It is not a measure of crop health.</p><h4>Tips to interpret MNDWI values</h4><p>Positive values often indicate water. Shadows and clouds can cause false detections.</p><h4>What is the role of MNDWI?</h4><p>It reduces the confusion between water and built-up land that affects NDWI.</p><h4>MNDWI practical applications</h4><p>Urban flood mapping, wetland monitoring and mapping rivers near towns.</p></article>
+<article class="step" data-n="EVI" data-f="2.5 × (NIR − Red) / (NIR + 6 Red − 7.5 Blue + 1)"><h3 class="index-name">EVI: Enhanced Vegetation Index</h3><p class="mobile-formula">2.5 × (NIR − Red) / (NIR + 6 Red − 7.5 Blue + 1)</p><h4>What is EVI?</h4><p>A vegetation index designed to reduce soil and atmospheric effects.</p><h4>How is EVI calculated?</h4><p>It combines NIR, red and blue reflectance with correction factors, as in the formula above.</p><h4>How does EVI work for crops?</h4><p>It stays responsive over thick crop canopies where NDVI tends to level off.</p><h4>Tips to interpret EVI values</h4><p>Healthy vegetation often falls around 0.2 to 0.8. Compare the same season, and treat extreme values with caution.</p><h4>What is the role of EVI?</h4><p>It shows differences within dense vegetation.</p><h4>EVI practical applications</h4><p>Forest monitoring, crop growth tracking and studies in humid, densely vegetated regions.</p></article>
+<article class="step" data-n="SAVI" data-f="1.5 × (NIR − Red) / (NIR + Red + 0.5)"><h3 class="index-name">SAVI: Soil Adjusted Vegetation Index</h3><p class="mobile-formula">1.5 × (NIR − Red) / (NIR + Red + 0.5)</p><h4>What is SAVI?</h4><p>A vegetation index that reduces the influence of bare soil.</p><h4>How is SAVI calculated?</h4><p>It is like NDVI with a soil factor L of 0.5 added, then scaled by 1 + L.</p><h4>How does SAVI work for crops?</h4><p>Early in the season, when soil shows between plants, it gives a steadier view of crop cover.</p><h4>Tips to interpret SAVI values</h4><p>Higher values mean more vegetation. SAVI values are not directly interchangeable with NDVI values.</p><h4>What is the role of SAVI?</h4><p>It makes sparse vegetation easier to assess.</p><h4>SAVI practical applications</h4><p>Early crop monitoring, dryland and rangeland studies and land restoration.</p></article>
+<article class="step" data-n="NDBI" data-f="(SWIR1 − NIR) / (SWIR1 + NIR)"><h3 class="index-name">NDBI: Normalized Difference Built-up Index</h3><p class="mobile-formula">(SWIR1 − NIR) / (SWIR1 + NIR)</p><h4>What is NDBI?</h4><p>An index that highlights built-up surfaces such as roofs and roads.</p><h4>How is NDBI calculated?</h4><p>Subtract NIR from SWIR1 reflectance, then divide by their sum.</p><h4>How does NDBI work for crops?</h4><p>It is not a crop index. Harvested or bare fields can score high and look like built land.</p><h4>Tips to interpret NDBI values</h4><p>Positive values may mean built-up or bare land; vegetation is usually negative. Confirm with imagery.</p><h4>What is the role of NDBI?</h4><p>It helps show where development is concentrated.</p><h4>NDBI practical applications</h4><p>Urban growth mapping, land-use planning and studies of urban heat.</p></article>
+<article class="step" data-n="NBR" data-f="(NIR − SWIR2) / (NIR + SWIR2)"><h3 class="index-name">NBR: Normalized Burn Ratio</h3><p class="mobile-formula">(NIR − SWIR2) / (NIR + SWIR2)</p><h4>What is NBR?</h4><p>An index used to identify burned areas.</p><h4>How is NBR calculated?</h4><p>Subtract SWIR2 from NIR reflectance, then divide by their sum.</p><h4>How does NBR work for crops?</h4><p>Healthy crops score high. Burned fields score low, though harvest and bare soil can lower values too.</p><h4>Tips to interpret NBR values</h4><p>Compare before and after images. The difference (dNBR = before − after) indicates severity. The tool produces NBR, not dNBR.</p><h4>What is the role of NBR?</h4><p>It shows where fire has removed or damaged vegetation.</p><h4>NBR practical applications</h4><p>Burn scar mapping, fire damage assessment and monitoring recovery.</p></article>
+</div>
+</div>
+</section>
+<section id="data" class="band tint">
+<div class="story"><h2>Data sources</h2><p>Both sources are free. You need an account to download.</p></div>
+<div class="pair">
+<article><h3>Landsat 8 and 9</h3><p>Collection 2 Level-2 surface reflectance, 30 m pixels. Include the QA_PIXEL file for cloud removal.</p><a class="button" href="https://earthexplorer.usgs.gov/" target="_blank" rel="noopener">Open USGS EarthExplorer</a></article>
+<article><h3>Sentinel-2</h3><p>Level-2A products, 10 m and 20 m bands. Include the SCL file for cloud removal.</p><a class="button" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Open Copernicus Data Space</a></article>
+</div>
+</section>
+<section id="tool" class="story">
+<h2>The Remote-Sensing-Tool</h2>
+<h3>1. Clone the repository</h3>
+<p>Cloning copies the project to your computer. You need Git or GitHub Desktop.</p>
+<div class="code"><button type="button">Copy</button><pre><code>git clone https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools.git
+cd Remote-Sensing-Tools</code></pre></div>
+<h3>2. Install the packages</h3>
+<p>Install <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> once, reopen the terminal, then sync the project. Run the sync again after pulling changes.</p>
+<div class="code"><button type="button">Copy</button><pre><code># macOS or Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre></div>
+<div class="code"><button type="button">Copy</button><pre><code>uv sync</code></pre></div>
+<h3>3. Set up your folders</h3>
+<p>Use these exact lowercase names. Keep one folder per scene and never rename the band files.</p>
+<div class="code"><button type="button">Copy</button><pre><code>input/
+├── landsat/
+│   └── LC09_L2SP_..._T1/        SR bands + QA_PIXEL
+├── sentinel_2/
+│   └── S2A_MSIL2A_..._T32PLQ_.../   bands + SCL_20m
+└── study_area/                  one .shp, .gpkg or .geojson</code></pre></div>
+<p>For NDVI you need SR_B4 and SR_B5 (Landsat) or B04 and B08 (Sentinel-2).</p>
+<h3>Tips for the best results</h3>
+<ul>
+<li>Choose clear scenes with close dates, especially when comparing sensors.</li>
+<li>Your study area file must have a coordinate system.</li>
+<li>Scenes from the same year can be combined when one does not cover the area.</li>
+<li>On Windows, keep paths short. Full .SAFE folder paths can exceed 260 characters.</li>
+</ul>
+<h3>4. Run it</h3>
+<div class="code"><button type="button">Copy</button><pre><code>uv run pipeline.py</code></pre></div>
+<p>Choose a year, an index (1 to 7) and Landsat, Sentinel-2 or both. If a check fails, change a setting from the menu and the tool reruns.</p>
+<p><a class="button" href="https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools" target="_blank" rel="noopener">View the code on GitHub</a></p>
+</section>
+<section id="outputs" class="band dark">
+<div class="story"><h2>Sample outputs</h2><p>Each run produces a GeoTIFF, PNG and SVG maps, the clipped bands and reports. Select a map to view it full size.</p></div>
+<div class="gallery"><figure><a href="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" target="_blank" rel="noopener"><img src="https://github.com/user-attachments/assets/a8e49db9-504d-411a-9d02-5fdb965e6de8" alt="NDVI map from Landsat, 2025" loading="lazy"></a><figcaption>NDVI, Landsat: vegetation</figcaption></figure><figure><a href="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" target="_blank" rel="noopener"><img src="https://github.com/user-attachments/assets/ab8b9af8-0284-4c08-b44a-d870c09f4434" alt="NDWI map from Landsat, 2025" loading="lazy"></a><figcaption>NDWI, Landsat: open water</figcaption></figure><figure><a href="https://github.com/user-attachments/assets/ca7441a0-f411-413d-b220-cc94fbbb9168" target="_blank" rel="noopener"><img src="https://github.com/user-attachments/assets/ca7441a0-f411-413d-b220-cc94fbbb9168" alt="MNDWI map from Landsat, 2025" loading="lazy"></a><figcaption>MNDWI, Landsat: water near built land</figcaption></figure></div>
+</section>
+<section id="team" class="band">
+<div class="story"><h2>Team</h2><p>Twelve members of Pod 3 built this tool.</p></div>
+<ul class="team" id="team-list"></ul>
+<div class="founder">
+<div class="photo" data-name="temitope-waheeb">TW</div>
+<div><h3>Temitope Waheeb</h3><p>Founder, GeoDev Lab Africa</p><a class="button" href="https://geodevlabafrica.com/" target="_blank" rel="noopener">Visit GeoDev Lab Africa</a></div>
+</div>
+</section>
+</main>
+<footer>GeoDev Lab Africa: Learn. Build. Collaborate. Transform.</footer>
+<script src="script.js"></script>
+</body>
+</html>
