@@ -87,17 +87,8 @@ def organize_inputs():
     print("Study area boundary loaded successfully.")
 
     # 3. Find satellite image files.
-    image_extensions = {".tif", ".tiff", ".jp2", ".img"}
-
-    landsat_images = sorted(
-        file for file in LANDSAT_DIR.rglob("*")
-        if file.is_file() and file.suffix.lower() in image_extensions
-    )
-
-    sentinel2_images = sorted(
-        file for file in SENTINEL_DIR.rglob("*")
-        if file.is_file() and file.suffix.lower() in image_extensions
-    )
+    landsat_images = tools.find_image_files(LANDSAT_DIR)
+    sentinel2_images = tools.find_image_files(SENTINEL_DIR)
 
     if not landsat_images and not sentinel2_images:
         raise FileNotFoundError(
@@ -565,6 +556,9 @@ def run_comparison(landsat_result, sentinel_result):
         sentinel_result = run_checks_gate(sentinel_result, study_area, target_crs)
         if landsat_result is None or sentinel_result is None:
             return None
+        if landsat_result["year"] != sentinel_result["year"]:
+            print("Stopped: Landsat and Sentinel-2 are from different years.")
+            return None
 
     # 4. Return the comparison result.
     return None
@@ -685,7 +679,9 @@ def main():
     # 3. Process each chosen sensor, then pass it through the quality gate.
     passed = {}
     try:
-        for sensor in sensors:
+        pending = list(sensors)
+        while pending:
+            sensor = pending.pop(0)
             result = process_one_sensor(
                 sensor, year, analysis, study_area, target_crs, settings=None
             )
@@ -693,6 +689,12 @@ def main():
             if result is None:
                 print(f"Stopped: the {sensor} result did not pass its checks.")
                 return
+            target_crs = result["target_crs"]
+            if result["year"] != year:
+                # The year changed, so the other sensor must use it too.
+                year = result["year"]
+                passed = {}
+                pending = [s for s in sensors if s != sensor]
             passed[sensor] = result
 
         # 4. If both sensors ran, compare them.
@@ -702,6 +704,9 @@ def main():
             if comparison is None:
                 print("Stopped: the Landsat and Sentinel-2 comparison did not pass.")
                 return
+            # Use the results the comparison actually passed.
+            passed = {r["sensor"]: r for r in comparison["results"]}
+            year = passed["landsat"]["year"]
 
         # 5. Export only now, then write the reports.
         exported = export_outputs(list(passed.values()), comparison)

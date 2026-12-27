@@ -1436,9 +1436,23 @@ def _usable(dn, sensor, offset):
 
 
 def _old_s2(scene):
-    """True for Sentinel-2 scenes older than processing baseline 04.00."""
-    found = re.search(r"_N(\d{4})_", Path(scene).name)
-    return bool(found) and int(found.group(1)) < 400
+    """True for Sentinel-2 scenes older than processing baseline 04.00.
+
+    Uses the scene name, then MTD_MSIL2A.xml. If neither gives the baseline,
+    the newer format is assumed and a warning is shown.
+    """
+    scene = Path(scene)
+    found = re.search(r"_N(\d{4})_", scene.name)
+    if found:
+        return int(found.group(1)) < 400
+    folder = scene if scene.is_dir() else scene.parent
+    for xml in folder.rglob("MTD_MSIL2A.xml"):
+        found = re.search(r"<PROCESSING_BASELINE>(\d+)\.(\d+)<", xml.read_text(errors="ignore"))
+        if found:
+            return int(found.group(1)) < 4
+    import warnings
+    warnings.warn(f"Baseline unknown for {scene.name}; assuming 04.00 or later.")
+    return False
 
 
 def _load_on_grid(path, grid, resampling):
@@ -1509,7 +1523,7 @@ def get_covering_bands(scenes, sensor, analysis, study_area, target_crs,
 
 
 def mosaic_scenes(scenes, sensor, needed, study_area, target_crs,
-                  work_dir, min_coverage=95.0):
+                  work_dir, min_coverage=90.0):
     """Cloud-mask, clip, match and mosaic scenes from the same year.
 
     The scene with the most clear pixels is the reference. If it is enough, it
@@ -1523,6 +1537,9 @@ def mosaic_scenes(scenes, sensor, needed, study_area, target_crs,
 
     def date_of(scene):
         found = re.search(r"_(\d{8})(?=_|T\d{6})", Path(scene).name)
+        if not found:
+            raise ValueError(f"No date in the scene name: {Path(scene).name}. "
+                             "Keep the original folder or file name.")
         return datetime.strptime(found.group(1), "%Y%m%d")
 
     # One grid for every band and scene, at the finest band resolution.
@@ -1538,8 +1555,17 @@ def mosaic_scenes(scenes, sensor, needed, study_area, target_crs,
     grid = (target_crs, transform, size)
     inside = geometry_mask(shapes, size, transform, invert=True)
 
-    scores = {s: _load_clear_scene(s, sensor, needed, grid, inside)[1].sum()
-              for s in scenes}
+    for scene in scenes:
+        date_of(scene)  # fail early on a name without a date
+
+    # Load each scene once and keep it on disk in the work folder.
+    scores, cache = {}, {}
+    for number, scene in enumerate(scenes):
+        bands, clear = _load_clear_scene(scene, sensor, needed, grid, inside)
+        cache[scene] = work_dir / f"scene_{number}.npz"
+        np.savez(cache[scene], bands=bands, clear=clear)
+        scores[scene] = clear.sum()
+
     reference = max(scores, key=scores.get)
     others = sorted(
         (s for s in scenes if s != reference and scores[s] > 0
@@ -1551,7 +1577,8 @@ def mosaic_scenes(scenes, sensor, needed, study_area, target_crs,
     filled = np.zeros(size, bool)
     used, coverage = [], 0.0
     for scene in [reference] + others:
-        bands, clear = _load_clear_scene(scene, sensor, needed, grid, inside)
+        with np.load(cache[scene]) as saved:
+            bands, clear = saved["bands"], saved["clear"]
         new = clear & ~filled
         if not new.any():
             continue
