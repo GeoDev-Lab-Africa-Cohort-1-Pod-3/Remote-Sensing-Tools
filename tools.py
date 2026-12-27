@@ -248,7 +248,8 @@ def list_available_years(input_dir):
     available_years = {}
 
     for sensor in ("landsat", "sentinel2"):
-        sensor_folder = input_dir / sensor
+        folder = {"landsat": LANDSAT_FOLDER, "sentinel2": SENTINEL_FOLDER}[sensor]
+        sensor_folder = input_dir / folder
         image_files = find_image_files(sensor_folder)
         years = set()
 
@@ -1426,6 +1427,162 @@ def save_index_figures(array, profile, folder, analysis, sensor, year,
     fig.savefig(svg_path, facecolor="white")
     plt.close(fig)
     return png_path, svg_path
+
+def _usable(dn, sensor, offset):
+    """True where a raw value gives a reflectance from 0 to 1, as read_raster keeps."""
+    dn = dn.astype("float64")
+    value = dn * 0.0000275 - 0.2 if sensor == "landsat" else (dn + offset) / 10000
+    return (dn > 0) & (value >= 0) & (value <= 1)
+
+
+def _old_s2(scene):
+    """True for Sentinel-2 scenes older than processing baseline 04.00."""
+    found = re.search(r"_N(\d{4})_", Path(scene).name)
+    return bool(found) and int(found.group(1)) < 400
+
+
+def _load_on_grid(path, grid, resampling):
+    """Reproject one file onto the common grid (0 means no data)."""
+    crs, transform, size = grid
+    with rasterio.open(path) as src:
+        out = np.zeros(size, src.dtypes[0])
+        reproject(rasterio.band(src, 1), out, src_nodata=src.nodata or 0,
+                  dst_transform=transform, dst_crs=crs, dst_nodata=0,
+                  resampling=resampling)
+    return out
+
+
+def _load_clear_scene(scene, sensor, needed, grid, inside):
+    """Bands of one scene, with cloud, shadow and bad pixels removed.
+
+    Sentinel-2 uses the SCL file, Landsat uses the QA_PIXEL file.
+    Returns: (array of bands, boolean mask of clear pixels).
+    """
+    scene = Path(scene)
+    if scene.is_dir():
+        files = list(scene.rglob("*"))
+    else:
+        files = [p for p in scene.parent.iterdir()
+                 if p.name.startswith(_scene_prefix(scene))]
+    code = "_SCL" if sensor == "sentinel2" else "QA_PIXEL"
+    masks = [p for p in files if code in p.name.upper()
+             and p.suffix.lower() in SUPPORTED_EXTENSIONS]
+
+    clear = inside.copy()
+    if not masks:
+        print(f"WARNING: no {code.strip('_')} file for {scene.name}; clouds NOT removed.")
+    else:
+        flags = _load_on_grid(masks[0], grid, Resampling.nearest)
+        if sensor == "sentinel2":
+            # no data, defective, cloud shadow, clouds, cirrus
+            clear &= ~np.isin(flags, [0, 1, 3, 8, 9, 10])
+        else:
+            # bits: fill, dilated cloud, cirrus, cloud, cloud shadow
+            clear &= (flags > 0) & ((flags & 0b11111) == 0)
+
+    bands = np.zeros((len(needed), *inside.shape), "uint16")
+    offset = 0 if _old_s2(scene) else -1000
+    for i, name in enumerate(needed):
+        band = _load_on_grid(get_band_file(scene, sensor, name), grid,
+                             Resampling.bilinear)
+        if sensor == "sentinel2" and _old_s2(scene):
+            band[band > 0] += 1000  # match the newer offset
+            offset = -1000
+        value = band.astype("float32")
+        value = value * 0.0000275 - 0.2 if sensor == "landsat" else (value + offset) / 10000
+        clear &= (band > 0) & (value >= 0) & (value <= 1)
+        bands[i] = band
+    return bands, clear
+
+
+def get_covering_bands(scenes, sensor, analysis, study_area, target_crs,
+                       work_dir, min_coverage=90.0):
+    """Prepare cloud-free clipped bands from as few scenes as possible.
+
+    Returns: (dict of clipped band paths, list of scenes used, s2_offset).
+    """
+    usable = [s for s in scenes if verify_bands(s, sensor, analysis)[0]]
+    if not usable:
+        raise ValueError(f"No {sensor} scene has all the bands for {analysis.upper()}.")
+    return mosaic_scenes(usable, sensor, INDEX_REQUIRED_BANDS[analysis],
+                         study_area, target_crs, Path(work_dir), min_coverage)
+
+
+def mosaic_scenes(scenes, sensor, needed, study_area, target_crs,
+                  work_dir, min_coverage=95.0):
+    """Cloud-mask, clip, match and mosaic scenes from the same year.
+
+    The scene with the most clear pixels is the reference. If it is enough, it
+    is used alone. Otherwise other scenes, closest date first, fill the gaps
+    after being adjusted to match the reference where they overlap.
+
+    Returns: (dict of band paths, list of scenes used, s2_offset).
+    """
+    from rasterio.features import geometry_mask
+    from rasterio.transform import from_origin
+
+    def date_of(scene):
+        found = re.search(r"_(\d{8})(?=_|T\d{6})", Path(scene).name)
+        return datetime.strptime(found.group(1), "%Y%m%d")
+
+    # One grid for every band and scene, at the finest band resolution.
+    resolutions = []
+    for name in needed:
+        with rasterio.open(get_band_file(scenes[0], sensor, name)) as src:
+            resolutions.append(src.res[0])
+    res = min(resolutions)
+    shapes = study_area.to_crs(target_crs).geometry
+    left, bottom, right, top = shapes.total_bounds
+    size = int(np.ceil((top - bottom) / res)), int(np.ceil((right - left) / res))
+    transform = from_origin(left, top, res, res)
+    grid = (target_crs, transform, size)
+    inside = geometry_mask(shapes, size, transform, invert=True)
+
+    scores = {s: _load_clear_scene(s, sensor, needed, grid, inside)[1].sum()
+              for s in scenes}
+    reference = max(scores, key=scores.get)
+    others = sorted(
+        (s for s in scenes if s != reference and scores[s] > 0
+         and date_of(s).year == date_of(reference).year),
+        key=lambda s: abs((date_of(s) - date_of(reference)).days),
+    )
+
+    mosaic = np.zeros((len(needed), *size), "uint16")
+    filled = np.zeros(size, bool)
+    used, coverage = [], 0.0
+    for scene in [reference] + others:
+        bands, clear = _load_clear_scene(scene, sensor, needed, grid, inside)
+        new = clear & ~filled
+        if not new.any():
+            continue
+        # Match this scene to the mosaic using the pixels both can see.
+        overlap = clear & filled
+        matched = overlap.sum() >= 100
+        if used and not matched:
+            print(f"WARNING: {Path(scene).name} could not be matched; check for seams.")
+        for i in range(len(needed)):
+            values = bands[i][new].astype("int32")
+            if matched:
+                values += int(np.median(mosaic[i][overlap].astype("int32")
+                                        - bands[i][overlap]))
+            mosaic[i][new] = np.clip(values, 1, 65535)
+        filled |= new
+        used.append(scene)
+        coverage = 100 * filled.sum() / inside.sum()
+        if coverage >= min_coverage:
+            break
+
+    if coverage < min_coverage:
+        raise ValueError(f"Clear {sensor} pixels cover only {coverage:.1f}% of the study area "
+                         f"({min_coverage}% needed). Add clearer scenes from the same year.")
+
+    paths = {name: work_dir / f"{name}_clipped.tif" for name in needed}
+    for i, name in enumerate(needed):
+        with rasterio.open(paths[name], "w", driver="GTiff", dtype="uint16", count=1,
+                           nodata=0, crs=target_crs, transform=transform,
+                           height=size[0], width=size[1]) as dst:
+            dst.write(mosaic[i], 1)
+    return paths, used, -1000
 
 # ======================================================================
 # FUNCTION INDEX: every function that belongs in tools.py

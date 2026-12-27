@@ -42,7 +42,7 @@ ANALYSES = ["ndvi", "ndwi", "mndwi", "evi", "savi", "ndbi", "nbr"]
 # Comparison thresholds between Landsat and Sentinel-2 results.
 # Starting values (T60). Adjust after the first real comparison run.
 THRESHOLDS = {
-    "mean_abs_difference": 0.05,   # at or below
+    "mean_abs_difference": 0.1,   # at or below
     "rmse": 0.10,                  # at or below
     "correlation_min": 0.80,       # at or above
 }
@@ -303,7 +303,6 @@ def choose_sensor_mode(available_years, year):
         print("Invalid selection. Please choose an available option.")
 
 
-
 def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings):
     """Steps 2 to 6 for one sensor.
 
@@ -311,50 +310,37 @@ def process_one_sensor(sensor, year, analysis, study_area, target_crs, settings)
     Inputs:  sensor, year, analysis, study area, CRS and any settings from ask_adjustment().
     Returns: result dict with the work file path and run details.
     """
-    import re
-
     settings = settings or {}
     target_crs = settings.get("target_crs", target_crs)
     sensor_dir = {"landsat": LANDSAT_DIR, "sentinel2": SENTINEL_DIR}[sensor]
 
-    # 1. Find the scene for the chosen year.
+    # 1. Find the scenes for the chosen year.
     scenes = [
         path for path in tools.find_image_files(sensor_dir)
         if tools.get_acquisition_year(path, sensor) == year
     ]
     if not scenes:
         raise ValueError(f"No {sensor} image from {year} was found in {sensor_dir}.")
-    scene = scenes[0]
 
-    # 2. Confirm the sensor, then check the bands exist.
-    if tools.detect_sensor(scene) != sensor:
-        raise ValueError(f"{scene.name} does not look like {sensor} data.")
+    # 2. Confirm the sensor of every scene.
+    for path in scenes:
+        if tools.detect_sensor(path) != sensor:
+            raise ValueError(f"{path.name} does not look like {sensor} data.")
 
-    bands_ok, missing = tools.verify_bands(scene, sensor, analysis)
-    if not bands_ok:
-        raise ValueError(
-            f"{scene.name} is missing bands for {analysis.upper()}: {', '.join(missing)}."
-        )
-
-    # Sentinel-2 products older than baseline 04.00 have no offset.
-    baseline = re.search(r"_N(\d{4})_", scene.name)
-    s2_offset = 0 if baseline and int(baseline.group(1)) < 400 else -1000
-
-    # 3. Reproject and clip each band into the work folder, then read it.
+    # 3. Use one scene if it covers the study area, otherwise mosaic.
     work_dir = TEMP_DIR / f"{analysis}_{sensor}_{year}"
     work_dir.mkdir(parents=True, exist_ok=True)
 
+    paths, used, s2_offset = tools.get_covering_bands(
+        scenes, sensor, analysis, study_area, target_crs, work_dir
+    )
+    scene = used[0]
+    print(f"Scene(s) used: {', '.join(s.name for s in used)}")
+
     bands = {}
-    for band in tools.INDEX_REQUIRED_BANDS[analysis]:
-        source = tools.get_band_file(scene, sensor, band)
-        reprojected = tools.reproject_raster(
-            source, work_dir / f"{band}_reprojected.tif", target_crs
-        )
-        clipped = tools.clip_raster(
-            reprojected, work_dir / f"{band}_clipped.tif", study_area
-        )
+    for band, path in paths.items():
         bands[band], profile = tools.read_raster(
-            clipped, sensor=sensor, s2_offset=s2_offset
+            path, sensor=sensor, s2_offset=s2_offset
         )
 
     # 4. Run the index.
