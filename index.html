@@ -56,15 +56,20 @@
 <h2>The Remote-Sensing-Tool</h2>
 <h3>1. Clone the repository</h3>
 <p>Cloning copies the project to your computer. You need Git or GitHub Desktop.</p>
-<div class="code"><button type="button">Copy</button><pre><code>git clone https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools.git
-cd Remote-Sensing-Tools</code></pre></div>
+<p><strong>Step 1:</strong> copy the project.</p>
+<div class="code"><button type="button">Copy</button><pre><code>git clone https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools.git</code></pre></div>
+<p><strong>Step 2:</strong> move into the project folder.</p>
+<div class="code"><button type="button">Copy</button><pre><code>cd Remote-Sensing-Tools</code></pre></div>
+<h3>Alternative: download the ZIP</h3>
+<p>No Git needed. Download the project, unzip it, then open a terminal in the folder that contains <code>pipeline.py</code> (usually <code>Remote-Sensing-Tools-main</code>).</p>
+<p><a class="button" href="https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools/archive/refs/heads/main.zip">Download ZIP</a></p>
 <h3>2. Install the packages</h3>
 <p>Install <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a> once, reopen the terminal, then sync the project. Run the sync again after pulling changes.</p>
-<div class="code"><button type="button">Copy</button><pre><code># macOS or Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Windows PowerShell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre></div>
+<p><strong>macOS or Linux</strong></p>
+<div class="code"><button type="button">Copy</button><pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></pre></div>
+<p><strong>Windows PowerShell</strong></p>
+<div class="code"><button type="button">Copy</button><pre><code>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</code></pre></div>
+<p><strong>Then, on any system:</strong> reopen the terminal, go back to the project folder and run:</p>
 <div class="code"><button type="button">Copy</button><pre><code>uv sync</code></pre></div>
 <h3>3. Set up your folders</h3>
 <p>Use these exact lowercase names. Keep one folder per scene and never rename the band files.</p>
@@ -99,8 +104,18 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 <div><h3>Temitope Waheeb</h3><p>Founder, GeoDev Lab Africa</p><a class="button" href="https://geodevlabafrica.com/" target="_blank" rel="noopener">Visit GeoDev Lab Africa</a></div>
 </div>
 </section>
+<section id="license" class="story">
+<h2>Licence and copyright</h2>
+<p>© 2026 GeoDev Lab Africa, Cohort 1, Pod 3 team members.</p>
+<p>The code is released under the <a href="https://github.com/GeoDev-Lab-Africa-Cohort-1-Pod-3/Remote-Sensing-Tools/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>. You may use, change and share it, provided you keep the copyright and licence notice. It comes without warranty.</p>
+<p><strong>Data sources</strong></p>
+<ul>
+<li><strong>Landsat:</strong> courtesy of the U.S. Geological Survey (USGS), downloaded from EarthExplorer.</li>
+<li><strong>Sentinel-2:</strong> contains modified Copernicus Sentinel data 2025, downloaded from the Copernicus Data Space Ecosystem.</li>
+</ul>
+</section>
 </main>
-<footer>GeoDev Lab Africa: Learn. Build. Collaborate. Transform.</footer>
+<footer>GeoDev Lab Africa: Learn. Build. Collaborate. Transform.<br>© 2026 Cohort 1, Pod 3. <a href="#license" style="color:inherit">MIT License</a></footer>
 <script src="script.js"></script>
 </body>
 </html>

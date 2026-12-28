@@ -476,3 +476,12 @@ GeoDev Lab Africa, Cohort 1, Pod 3 (12 members).
 | Ganiyu Kowiy | Member, Pod 3 | [LinkedIn](https://linkedin.com/in/kowiy-ganiyu-568a52296) | [GitHub](https://github.com/ganiyu-kowiy/) |
 | Onyekere Olachi Precious | Member, Pod 3 | [LinkedIn](https://www.linkedin.com/in/olachiprecious042) | [GitHub](https://github.com/onyekereolachi1-a11y) |
 | Oloruntoba Christopher Eyitayo | Member, Pod 3 | [LinkedIn](https://www.linkedin.com/in/oloruntoba-christopher-eyitayo-08685016a) | [GitHub](https://github.com/christopheroloruntoba/geodev.lab-project) |
+
+
+## Licence
+
+© 2026 GeoDev Lab Africa, Cohort 1, Pod 3 team members. Released under the [MIT License](LICENSE).
+
+**Data sources**
+- **Landsat:** courtesy of the U.S. Geological Survey (USGS), downloaded from EarthExplorer.
+- **Sentinel-2:** contains modified Copernicus Sentinel data 2025, downloaded from the Copernicus Data Space Ecosystem.
