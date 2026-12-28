@@ -468,7 +468,7 @@ GeoDev Lab Africa, Cohort 1, Pod 3 (12 members).
 | Oyinloye Florence Olufemi | Senior Geo-Developer, Pod 3 | [LinkedIn](https://www.linkedin.com/in/florence-oyinloye-6018a534b) | [GitHub](https://github.com/Florence-Femi) |
 | Daniela Sunday | Senior Geo-Developer, Pod 3 | [LinkedIn](https://bit.ly/4AndYAn) | [GitHub](https://github.com/sundaydaniela04-alt) |
 | Taiwo Ade-Onojobi | GIS Specialist/Team's Graphics Designer, Pod 3 | [LinkedIn](https://www.linkedin.com/in/taiwoade-onojobi) | [GitHub](https://github.com/tadeonojobi-bit/Forest-Fire-Risk-Environmental-Monitoring-System-for-Yankari-Game-Reserve-Bauchi-State-Nigeria.git) |
-| Jeremiah Salem | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/salem-jeremiah) | [GitHub](https://github.com/JeremiahSalem) |
+| Jeremiah Salem | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/salem-jeremiah-a07040261?) | [GitHub](https://github.com/JeremiahSalem) |
 | Yakubu Enoch | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/climateguide-ai-57587a40b) | [GitHub](https://github.com/enoch-20) |
 | Abdulkareem Balikis | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/abdulkareem-balikis-373627396) | [GitHub](https://github.com/Bal-kis) |
 | Toluwalase Odunjo | GIS Specialist, Pod 3 | [LinkedIn](https://www.linkedin.com/in/toluwalase-odunjo-639a3637a) | [GitHub](https://github.com/T-Odunjo/geodev-lab-project) |

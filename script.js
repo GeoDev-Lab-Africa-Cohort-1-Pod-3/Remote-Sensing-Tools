@@ -5,7 +5,7 @@ const team = [
   ["Oyinloye Florence Olufemi", D, "florence-oyinloye-6018a534b", "Florence-Femi"],
   ["Daniela Sunday", D, "https://bit.ly/4AndYAn", "sundaydaniela04-alt"],
   ["Taiwo Ade-Onojobi", "GIS Specialist and Graphics Designer", "taiwoade-onojobi", "tadeonojobi-bit/Forest-Fire-Risk-Environmental-Monitoring-System-for-Yankari-Game-Reserve-Bauchi-State-Nigeria"],
-  ["Jeremiah Salem", S, "salem-jeremiah", "JeremiahSalem"],
+  ["Jeremiah Salem", S, "salem-jeremiah-a07040261?", "JeremiahSalem"],
   ["Yakubu Enoch", S, "climateguide-ai-57587a40b", "enoch-20"],
   ["Abdulkareem Balikis", S, "abdulkareem-balikis-373627396", "Bal-kis"],
   ["Toluwalase Odunjo", S, "toluwalase-odunjo-639a3637a", "T-Odunjo/geodev-lab-project"],
